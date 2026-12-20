@@ -24,7 +24,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = await requireUser();
   const prefs = await dashboardPrefs();
 
-  const [newEnquiries, brokenFeeds, properties, recent] = await Promise.all([
+  const [newEnquiries, brokenFeeds, properties, recent, pendingReviews] = await Promise.all([
     db.enquiry.count({ where: { status: "NEW", deletedAt: null } }),
     db.calendarFeed.count({ where: { isActive: true, lastStatus: "ERROR" } }),
     db.property.findMany({ where: { deletedAt: null }, select: { id: true, name: true, city: true }, orderBy: { name: "asc" } }),
@@ -36,6 +36,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           select: { id: true, name: true, refCode: true, phone: true },
         })
       : [],
+    db.review.count({ where: { isPublished: false, rejectedAt: null } }),
   ]);
 
   const nav: NavItem[] = [
@@ -43,13 +44,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ...(can(user.role, "analytics.view") ? [{ href: "/dashboard/analytics", label: "Analytics", icon: "chart" } satisfies NavItem] : []),
     { href: "/dashboard/calendar", label: "Calendar", icon: "calendar", primary: true, badge: brokenFeeds || undefined, alert: true, group: "Bookings" },
     ...(can(user.role, "enquiry.manage")
-      ? [{ href: "/dashboard/enquiries", label: "Enquiries", icon: "inbox", primary: true, badge: newEnquiries || undefined, group: "Bookings" } satisfies NavItem]
+      ? [
+          { href: "/dashboard/enquiries", label: "Enquiries", icon: "inbox", primary: true, badge: newEnquiries || undefined, group: "Bookings" } satisfies NavItem,
+          { href: "/dashboard/reviews", label: "Reviews", icon: "star", badge: pendingReviews || undefined, group: "Bookings" } satisfies NavItem,
+        ]
       : []),
     { href: "/dashboard/properties", label: "Properties", icon: "properties", primary: true, group: "Listings" },
     { href: "/dashboard/media", label: "Media", icon: "media", group: "Listings" },
     ...(can(user.role, "content.edit") ? [{ href: "/dashboard/content", label: "Site content", icon: "content", group: "Website" } satisfies NavItem] : []),
     ...(can(user.role, "taxonomy.edit") ? [{ href: "/dashboard/destinations", label: "Destinations", icon: "map", group: "Website" } satisfies NavItem] : []),
     { href: "/dashboard/stories", label: "Stories", icon: "stories", group: "Website" },
+    ...(can(user.role, "content.edit") ? [{ href: "/dashboard/studio", label: "Studio", icon: "camera", group: "Website" } satisfies NavItem] : []),
     ...(can(user.role, "users.manage") ? [{ href: "/dashboard/users", label: "Team", icon: "users", group: "Admin" } satisfies NavItem] : []),
   ];
 

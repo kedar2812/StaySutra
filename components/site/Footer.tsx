@@ -55,6 +55,19 @@ export async function Footer() {
                 <Icon name="phone" size={18} />
               </a>
             </div>
+            {/* The numbers themselves, so they can be read, copied and dialled. */}
+            <ul className="mt-6 space-y-1 text-[0.9375rem]">
+              <li>
+                <a href={`tel:${settings.phone.replace(/\s/g, "")}`} className="press-sm inline-flex min-h-9 items-center tabular-nums text-text-mid transition-colors hover:text-text-hi">
+                  {settings.phone}
+                </a>
+              </li>
+              <li>
+                <a href={`mailto:${settings.email}`} className="press-sm inline-flex min-h-9 items-center break-all text-text-mid transition-colors hover:text-text-hi">
+                  {settings.email}
+                </a>
+              </li>
+            </ul>
           </div>
 
           {columns.map((col) => (

@@ -139,7 +139,7 @@ with empty values.
 | `NEXTAUTH_URL` | Full origin, e.g. `https://staysutra.in` | Dashboard login |
 | `UPLOAD_DIR` | `/var/staysutra/uploads` | Media, submissions |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin, **no trailing slash** | Canonicals, sitemap, OG. **Also gates robots.txt — see §8** |
-| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Country code, no `+` or spaces: `918805895066` | Every WhatsApp deep link |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Country code, no `+` or spaces: `917715073653` | Every WhatsApp deep link |
 | `RESEND_API_KEY` | Resend API key | Notification email |
 | `ENQUIRY_NOTIFY_EMAIL` | Where enquiries land | Notification email |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile | Form spam protection |
@@ -345,6 +345,34 @@ nothing flashes. Components use only the semantic utilities (`bg-panel`,
 Named type sizes (`text-callout`, `text-subhead` …) are registered with
 tailwind-merge in `lib/utils.ts`. Add any new one there too, or `cn()` will
 silently drop the text colour sitting next to it.
+
+### Studio (Dashboard → Studio, page /studio)
+
+The owner's photography as a portfolio. Photographs uploaded from Dashboard →
+Studio are kept at up to 4096px, quality 90 (site photos stop at 2400px), so
+the full-screen viewer on `/studio` can zoom. The grid loads compressed AVIF or
+WebP renditions; opening a photograph loads the original. Right-click, drag
+and long-press save are switched off on the page — nothing on the web can stop
+a screenshot. Until the first photograph is added, the page shows a placeholder
+set (`content/studio.json`).
+
+### Reviews (Dashboard → Reviews)
+
+A confirmed enquiry gets an "Ask for a review" button: it makes a private,
+single-use link (60 days) and a WhatsApp message with it. The guest's review
+lands under "To read" and goes on the stay's page only when someone publishes
+it. Reviews left on Airbnb, Google and elsewhere can be added by hand, with
+their source shown. Publishing updates the stay's rating (card stars, the stay
+page, structured data). Featured reviews form the homepage band "From our
+guests", which hides itself until there is at least one.
+
+### Contact details
+
+The official number is +91 77150 73653 (calls and WhatsApp), the email
+staysutrain@gmail.com, the location Mumbai, India. They live in Dashboard →
+Site content → Contact & announcement; every page reads them from there.
+`NEXT_PUBLIC_WHATSAPP_NUMBER` in the server's `.env` is only a fallback — set
+it to `917715073653` too.
 
 ### Analytics (Dashboard → Analytics)
 

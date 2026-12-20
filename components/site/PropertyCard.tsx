@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Frame } from "@/components/primitives/Frame";
 import { Icon, iconFor } from "@/components/primitives/Icon";
 import { SaveControl } from "./SaveControl";
+import { RiderBadge } from "./RiderBadge";
 import { priceLine } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import type { PropertyView } from "@/lib/types";
@@ -22,8 +23,10 @@ type Scale = "lead" | "default" | "compact";
  * cards and cut off at three lines, it made each card about 1.2 phone screens
  * tall and turned the listing into a wall of truncated quotes.
  *
- * There is no "rider-friendly" badge. Eight of nine stays are, so the badge
- * said nothing; the facility row underneath says what it actually means.
+ * Rider-friendly stays and regular stays are two kinds of property, chosen
+ * per property in the dashboard. The rider-friendly ones wear the one badge
+ * that is allowed to shine (RiderBadge); the facility row underneath says
+ * what it actually means.
  */
 export function PropertyCard({
   property: p,
@@ -58,6 +61,7 @@ export function PropertyCard({
       className="rounded-card"
       imgClassName="transition-transform duration-[400ms] ease-out-quint group-hover:scale-[1.04]"
     >
+      {p.isRiderFriendly && <RiderBadge size={scale === "compact" ? "sm" : "md"} className="absolute left-3 top-3 z-20" />}
       <SaveControl slug={p.slug} name={p.name} className="absolute right-3 top-3 z-20" />
     </Frame>
   );

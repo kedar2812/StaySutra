@@ -117,7 +117,7 @@ with the date below.
 
 ## Governing law
 
-These terms are governed by the laws of India, and the courts at Pune,
+These terms are governed by the laws of India, and the courts at Mumbai,
 Maharashtra have jurisdiction.
 
 ## Contact

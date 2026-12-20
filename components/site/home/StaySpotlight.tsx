@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RiderBadge } from "@/components/site/RiderBadge";
+import { StarRow } from "@/components/site/GuestReviews";
 import { Frame } from "@/components/primitives/Frame";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Icon, iconFor } from "@/components/primitives/Icon";
@@ -59,7 +61,9 @@ export function StaySpotlight({
           sizes="(min-width:1024px) 56vw, 100vw"
           className="col-span-2 rounded-card"
           imgClassName="transition-transform duration-[700ms] ease-out-quint group-hover:scale-[1.03]"
-        />
+        >
+          {p.isRiderFriendly && <RiderBadge size="lg" className="absolute left-4 top-4 z-20" />}
+        </Frame>
         <Frame
           media={b ?? null}
           seed={`${p.slug}-1`}
@@ -92,6 +96,15 @@ export function StaySpotlight({
             {p.name}
           </Link>
         </h3>
+        {p.ratingValue !== null && p.ratingCount ? (
+          <a href={`${href}#reviews`} className="mt-3 inline-flex items-center gap-2 text-[0.875rem] text-text-mid hover:text-text-hi">
+            <StarRow n={p.ratingValue} size={15} />
+            <span className="t-num text-text-hi">{p.ratingValue.toFixed(1)}</span>
+            <span className="t-caption">
+              · {p.ratingCount} {p.ratingCount === 1 ? "review" : "reviews"}
+            </span>
+          </a>
+        ) : null}
         {p.tagline && <p className="t-lede mt-4 max-w-[38ch]">{p.tagline}</p>}
 
         <ul className="mt-8 grid grid-cols-2 gap-x-6 border-t border-[color:var(--hairline)]">

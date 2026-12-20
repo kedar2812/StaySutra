@@ -60,7 +60,7 @@ export function organizationSchema(settings: SiteCopy["settings"]): Json {
     sameAs: [settings.instagram],
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Pune",
+      addressLocality: "Mumbai",
       addressRegion: "Maharashtra",
       addressCountry: "IN",
     },

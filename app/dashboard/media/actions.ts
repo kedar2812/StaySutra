@@ -26,7 +26,7 @@ export async function listMedia(): Promise<MediaItem[]> {
   const rows = await db.media.findMany({
     orderBy: { createdAt: "desc" },
     include: {
-      _count: { select: { propertyImages: true, destinationHeroes: true, destinationTiles: true, storyCovers: true, propertyOgImages: true } },
+      _count: { select: { propertyImages: true, destinationHeroes: true, destinationTiles: true, storyCovers: true, propertyOgImages: true, studioPhotos: true } },
     },
   });
   const slots = (await db.siteSetting.findUnique({ where: { key: "imageSlots" } }))?.value as Record<string, string> | undefined;
@@ -66,11 +66,12 @@ export async function updateMedia(input: z.input<typeof updateSchema>) {
 
 /** Where a photo is used — deleting is refused while anything still points at it. */
 async function usage(id: string): Promise<string[]> {
-  const [props, dests, stories, slots] = await Promise.all([
+  const [props, dests, stories, slots, studio] = await Promise.all([
     db.propertyImage.findMany({ where: { mediaId: id }, select: { property: { select: { name: true } } } }),
     db.destination.findMany({ where: { OR: [{ heroMediaId: id }, { tileMediaId: id }] }, select: { name: true } }),
     db.story.findMany({ where: { coverMediaId: id }, select: { title: true } }),
     db.siteSetting.findUnique({ where: { key: "imageSlots" } }),
+    db.studioPhoto.count({ where: { mediaId: id } }),
   ]);
   const slotKeys = Object.entries((slots?.value as Record<string, string>) ?? {}).filter(([, v]) => v === id).map(([k]) => k);
   return [
@@ -78,6 +79,7 @@ async function usage(id: string): Promise<string[]> {
     ...dests.map((d) => `${d.name} destination`),
     ...stories.map((s) => `“${s.title}”`),
     ...slotKeys.map((k) => `website image “${k}”`),
+    ...(studio ? ["the Studio"] : []),
   ];
 }
 

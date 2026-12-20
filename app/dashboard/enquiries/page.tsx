@@ -12,12 +12,20 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
     orderBy: { createdAt: "desc" },
     take: 500,
     include: {
-      property: { select: { name: true, slug: true } },
+      property: { select: { id: true, name: true, slug: true } },
       destination: { select: { name: true } },
       calendarBlock: { select: { id: true } },
       notes: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
     },
   });
+
+  const ids = rows.map((e) => e.id);
+  const [invites, reviews] = await Promise.all([
+    db.reviewInvite.findMany({ where: { enquiryId: { in: ids } }, select: { enquiryId: true } }),
+    db.review.findMany({ where: { enquiryId: { in: ids } }, select: { enquiryId: true, rating: true } }),
+  ]);
+  const invited = new Set(invites.map((i) => i.enquiryId));
+  const reviewed = new Map(reviews.map((r) => [r.enquiryId, r.rating]));
 
   const iso = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
   const enquiries: InboxEnquiry[] = rows.map((e) => ({
@@ -32,7 +40,8 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
     checkOut: iso(e.checkOut),
     guests: e.guests,
     message: e.message,
-    property: e.property ? { name: e.property.name, slug: e.property.slug } : null,
+    property: e.property ? { id: e.property.id, name: e.property.name, slug: e.property.slug } : null,
+    review: reviewed.has(e.id) ? { rating: reviewed.get(e.id)! } : invited.has(e.id) ? "invited" : null,
     destination: e.destination?.name ?? null,
     pageUrl: e.pageUrl,
     utm: [e.utmSource, e.utmMedium, e.utmCampaign].filter(Boolean).join(" / ") || null,

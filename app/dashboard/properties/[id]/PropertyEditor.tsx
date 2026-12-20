@@ -290,6 +290,7 @@ export function PropertyEditor({
           >
             {tab === "basics" && (
               <div className="space-y-4">
+                <StayKind value={draft.isRiderFriendly} onChange={(v) => set("isRiderFriendly", v)} />
                 <Card>
                   <div className="grid gap-5 sm:grid-cols-2">
                     <Field label="Name" required error={err("name")} count={draft.name.length} max={80} className="sm:col-span-2">
@@ -510,6 +511,58 @@ export function PropertyEditor({
         }}
       />
     </>
+  );
+}
+
+/* — Kind of stay ———————————————————————————————————————————————— */
+
+/**
+ * Rider-friendly and regular stays are two kinds of property. The choice
+ * decides the gold badge on its cards, whether it is listed on the
+ * rider-friendly page, and whether the rider facilities apply.
+ */
+function StayKind({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  const options = [
+    { rider: false, title: "Regular stay", body: "Listed with every stay. No rider facilities shown.", icon: "properties" as const },
+    { rider: true, title: "Rider-friendly stay", body: "Gold badge on its cards, listed on the rider-friendly page, rider facilities shown.", icon: "bike" as const },
+  ];
+  return (
+    <div>
+      <p className="mb-2 px-1 text-subhead font-semibold text-fg-2">Kind of stay</p>
+      <div role="radiogroup" aria-label="Kind of stay" className="grid gap-2.5 sm:grid-cols-2">
+        {options.map((o) => {
+          const on = value === o.rider;
+          return (
+            <button
+              key={o.title}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(o.rider)}
+              className={cn(
+                "relative flex items-start gap-3 overflow-hidden rounded-[18px] p-4 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.985]",
+                on
+                  ? o.rider
+                    ? "bg-[linear-gradient(135deg,color-mix(in_oklab,var(--d-accent)_22%,var(--d-panel)),var(--d-panel))] shadow-[inset_0_0_0_1.5px_var(--d-accent),0_10px_30px_-16px_color-mix(in_oklab,var(--d-accent)_70%,transparent)]"
+                    : "bg-panel shadow-[inset_0_0_0_1.5px_var(--d-fg)]"
+                  : "bg-panel shadow-tile hover:shadow-pop",
+              )}
+            >
+              <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", on && o.rider ? "bg-accent text-accent-fg" : on ? "bg-fg text-pane" : "bg-fill-2 text-fg-3")}>
+                <AdminIcon name={o.icon} size={19} strokeWidth={1.7} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-callout font-semibold text-fg">{o.title}</span>
+                <span className="mt-0.5 block text-subhead leading-snug text-fg-3">{o.body}</span>
+              </span>
+              <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full transition-colors", on ? (o.rider ? "bg-accent text-accent-fg" : "bg-fg text-pane") : "shadow-[inset_0_0_0_1.5px_var(--d-fill-3)]")}>
+                {on && <AdminIcon name="check" size={11} strokeWidth={3} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

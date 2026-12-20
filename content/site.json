@@ -10,10 +10,10 @@
     "_source": "Verified from instagram.com/staysutra.in on 2026-09-03. Both the badge lockup (RIDE. STAY. REPEAT.) and the post watermark (Where Stays Meet Stories) are in active use."
   },
   "settings": {
-    "whatsappNumber": "918805895066",
-    "email": "hello@staysutra.in",
-    "phone": "+91 88058 95066",
-    "officeLocality": "Pune, Maharashtra",
+    "whatsappNumber": "917715073653",
+    "email": "staysutrain@gmail.com",
+    "phone": "+91 77150 73653",
+    "officeLocality": "Mumbai, India",
     "instagram": "https://www.instagram.com/staysutra.in/",
     "instagramHandle": "@staysutra.in",
     "responseTime": "We reply on WhatsApp within a few hours, and always the same day.",
@@ -36,7 +36,7 @@
         "Made for stories."
       ],
       "goldLine": 1,
-      "lede": "Villas, farmhouses, resorts and homestays chosen one at a time — for the view, for the host, and for the road that gets you there. Riders are our DNA. Everyone who travels properly is welcome.",
+      "lede": "Villas, farmhouses, resorts and homestays chosen one at a time — for the view, for the host, and for the road that gets you there. Riders are our DNA. Everyone who has a story to tell is welcome.",
       "primaryCta": {
         "label": "Explore stays",
         "href": "/stays"
@@ -333,6 +333,10 @@
             "href": "/stories"
           },
           {
+            "label": "Studio",
+            "href": "/studio"
+          },
+          {
             "label": "Contact",
             "href": "/contact"
           }
@@ -405,6 +409,10 @@
     {
       "label": "Stories",
       "href": "/stories"
+    },
+    {
+      "label": "Studio",
+      "href": "/studio"
     },
     {
       "label": "About",

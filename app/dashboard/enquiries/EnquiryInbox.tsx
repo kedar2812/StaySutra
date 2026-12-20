@@ -10,6 +10,7 @@ import { useToast } from "@/components/admin/toast";
 import { nightsBetween, shortDay } from "@/lib/calendar/dates";
 import { cn } from "@/lib/utils";
 import { addNote, archiveEnquiry, setEnquiryStatus } from "./actions";
+import { InviteForm } from "../reviews/ReviewBoard";
 
 type Status = "NEW" | "CONTACTED" | "CONVERTED" | "CLOSED_LOST";
 
@@ -25,7 +26,9 @@ export interface InboxEnquiry {
   checkOut: string | null;
   guests: number | null;
   message: string | null;
-  property: { name: string; slug: string } | null;
+  property: { id: string; name: string; slug: string } | null;
+  /** Review state after a confirmed stay: asked, or written (with its stars). */
+  review: { rating: number } | "invited" | null;
   destination: string | null;
   pageUrl: string | null;
   utm: string | null;
@@ -273,12 +276,40 @@ function StatusActions({ enquiry: e }: { enquiry: InboxEnquiry }) {
           </Button>
         </>
       )}
+      {e.status === "CONVERTED" && e.property && <ReviewAsk enquiry={e} />}
       {(e.status === "CONVERTED" || e.status === "CLOSED_LOST") && (
-        <Button variant="secondary" icon="refresh" onClick={() => move("CONTACTED")} loading={busy === "CONTACTED"}>
+        <Button variant="ghost" icon="refresh" onClick={() => move("CONTACTED")} loading={busy === "CONTACTED"}>
           Reopen{e.held ? " & release dates" : ""}
         </Button>
       )}
     </div>
+  );
+}
+
+/** After a confirmed stay: ask for a review — or show that it was asked for, or written. */
+function ReviewAsk({ enquiry: e }: { enquiry: InboxEnquiry }) {
+  const [open, setOpen] = useState(false);
+  if (e.review && e.review !== "invited")
+    return (
+      <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent/15 px-3.5 text-subhead font-semibold text-accent-text">
+        <AdminIcon name="star" size={15} /> Reviewed · {e.review.rating}★
+      </span>
+    );
+  return (
+    <>
+      <Button variant={e.review === "invited" ? "ghost" : "tinted"} icon="star" onClick={() => setOpen(true)}>
+        {e.review === "invited" ? "Review requested · send again" : "Ask for a review"}
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={`Ask ${e.name.split(" ")[0]} for a review`} subtitle={e.property!.name}>
+        {open && (
+          <InviteForm
+            properties={[{ id: e.property!.id, name: e.property!.name }]}
+            preset={{ propertyId: e.property!.id, guestName: e.name, enquiryId: e.id, phone: e.phone }}
+            onDone={() => setOpen(false)}
+          />
+        )}
+      </Sheet>
+    </>
   );
 }
 

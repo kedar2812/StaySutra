@@ -8,6 +8,7 @@ import { StoriesBand } from "@/components/site/home/StoriesBand";
 import { ForTheRiders } from "@/components/site/home/ForTheRiders";
 import { ListYourProperty } from "@/components/site/home/ListYourProperty";
 import { FinalCta } from "@/components/site/home/FinalCta";
+import { GuestStories } from "@/components/site/home/GuestStories";
 import { pageMeta } from "@/lib/seo";
 import { getContent } from "@/lib/content";
 import { priceLine } from "@/lib/pricing";
@@ -73,6 +74,7 @@ export default async function HomePage() {
         />
       )}
       <FeaturedStays />
+      <GuestStories />
       <MadeForTheRoad copy={c.site.home.road} media={c.slot("made-for-the-road")} />
       <Destinations />
       <StoriesBand />

@@ -6,7 +6,7 @@ the empty state ships and the gap is logged here rather than invented.
 
 Nothing in this file blocks the build. Several items block **launch**.
 
-Last updated: 24 October 2026 · Kedar Gurav
+Last updated: 5 November 2026 · Kedar Gurav
 
 ---
 
@@ -43,17 +43,31 @@ Imported from airbnb.co.uk/rooms/1755648454354415608 (the client's own listing).
 - **Airbnb iCal export link** — paste it in Dashboard → Calendar (see
   docs/CALENDAR-SYNC.md); without it the site cannot see Airbnb bookings.
 
-### 3. Ratings and review counts — deliberately absent everywhere
+### 3. Ratings and reviews — real reviews only, collected from guests
 
-**Status:** `ratingValue` and `ratingCount` are `null` on every record, in the
-JSON seed and in `prisma/seed.ts`.
-**Currently rendering:** nothing. The rating element does not render at all — no
-"0.0", no placeholder stars, no `aggregateRating` in the JSON-LD.
-**Needed:** nothing, until real reviews exist. The review section on the property
-page (`app/(site)/stays/[slug]/page.tsx` item 13) is built and hidden, and
-appears on its own the moment a real value is set.
-**Do not** ask for these to be filled in to make the page look busier. DPR §4.6
-and §19 item 4 both prohibit it.
+**Status:** the review system is built (November 2026). Ratings come only from
+published reviews: a guest writes one from a private link the team sends after
+a confirmed stay (shown as "Verified stay"), or the team enters one a guest left
+on Airbnb, Google or elsewhere (shown with its source). Publishing recomputes
+the property's `ratingValue` and `ratingCount`.
+**Currently rendering:** nothing until the first review is published — no
+"0.0", no placeholder stars, no `aggregateRating` in the JSON-LD, no homepage
+band.
+**Needed:** the client to start asking guests (Dashboard → Enquiries → a
+confirmed enquiry → "Ask for a review", or Dashboard → Reviews → "Ask a
+guest"), and to add their existing Airbnb reviews by hand if they want them
+shown.
+**Do not** invent reviews or ratings to make a page look busier. DPR §4.6 and
+§19 item 4 both prohibit it.
+
+### 3a. Studio — placeholder photographs until the owner adds theirs
+
+**Status:** the Studio page (`/studio`) shows a set of 18 photographs drawn from
+the site's own photography (`content/studio.json`) until the first photograph is
+added in Dashboard → Studio. From then on it shows only the owner's.
+**Needed:** the owner's portfolio photographs, uploaded from Dashboard → Studio
+(kept at 4096px, quality 90, for the zoomable viewer), each with a title, a
+place and a series.
 
 ### 4. Privacy Policy and Terms — need the client's legal review
 

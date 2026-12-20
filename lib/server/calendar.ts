@@ -21,6 +21,8 @@ import type { BlockedRange } from "@/lib/types";
 export const CALENDAR_TAG = "calendar";
 const FETCH_TIMEOUT_MS = 20_000;
 const MAX_BYTES = 2_000_000;
+/** A feed not read successfully for this long no longer counts as in step. */
+const STALE_AFTER_MS = 48 * 3_600_000;
 
 export type SyncResult =
   | { ok: true; feedId: string; events: number; added: number; removed: number }
@@ -90,6 +92,7 @@ export async function syncFeed(feedId: string): Promise<SyncResult> {
         where: { id: feed.id },
         data: {
           lastSyncedAt: new Date(),
+          lastOkAt: new Date(),
           lastStatus: "OK",
           lastError: null,
           lastEventCount: current.length,
@@ -181,11 +184,15 @@ export function getCalendarStatus(propertyId: string) {
     async () => {
       const all = await db.calendarFeed.findMany({
         where: { propertyId, isActive: true },
-        select: { label: true, lastSyncedAt: true, importUrl: true, lastStatus: true, listingUrl: true },
+        select: { label: true, lastOkAt: true, importUrl: true, listingUrl: true },
       });
-      const feeds = all.filter((f) => f.importUrl && f.lastStatus === "OK");
+      // In step = read successfully within the last two days. One failed
+      // attempt (a platform timing out) keeps the last good blocks and must
+      // not make the calendar vanish from the website in the meantime.
+      const fresh = Date.now() - STALE_AFTER_MS;
+      const feeds = all.filter((f) => f.importUrl && f.lastOkAt && f.lastOkAt.getTime() > fresh);
       const last = feeds
-        .map((f) => f.lastSyncedAt?.toISOString())
+        .map((f) => f.lastOkAt?.toISOString())
         .filter((x): x is string => Boolean(x))
         .sort()
         .at(-1);

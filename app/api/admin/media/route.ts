@@ -13,7 +13,8 @@ const MAX_BYTES = 25 * 1024 * 1024;
  * Image upload — one file per request, so the dashboard can show honest
  * per-file progress and a slow phone connection loses one photo, not twelve.
  *
- * Every image is turned the right way up, resized to at most 2400px, re-encoded
+ * Every image is turned the right way up, resized to at most 2400px (4096px
+ * for the Studio portfolio), re-encoded
  * as a progressive JPEG and stripped of its metadata — including the GPS
  * position a phone writes into every photo. next/image makes the AVIF and WebP
  * variants on demand from this master.
@@ -32,12 +33,16 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
   if (file.size > MAX_BYTES) return NextResponse.json({ error: "That photo is over 25 MB" }, { status: 413 });
 
+  // Studio photographs are the owner's portfolio and are opened full screen
+  // and zoomed: they keep far more resolution and quality than site photos.
+  const master = folder === "Studio" ? { edge: 4096, quality: 90 } : { edge: 2400, quality: 82 };
+
   let output: { data: Buffer; info: OutputInfo };
   try {
     output = await sharp(Buffer.from(await file.arrayBuffer()), { failOn: "error" })
       .rotate()
-      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 82, mozjpeg: true, progressive: true })
+      .resize({ width: master.edge, height: master.edge, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: master.quality, mozjpeg: true, progressive: true, chromaSubsampling: master.quality >= 90 ? "4:4:4" : "4:2:0" })
       .toBuffer({ resolveWithObject: true });
   } catch {
     return NextResponse.json(

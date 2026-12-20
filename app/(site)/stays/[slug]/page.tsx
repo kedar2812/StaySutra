@@ -17,6 +17,9 @@ import { Rule } from "@/components/primitives/Rule";
 import { Plate } from "@/components/primitives/Plate";
 import { Reveal } from "@/components/motion/Reveal";
 import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
+import { RiderBadge } from "@/components/site/RiderBadge";
+import { StayReviews } from "@/components/site/GuestReviews";
+import { stayReviews } from "@/lib/server/reviews";
 import { getBlockedRanges, getCalendarStatus } from "@/lib/server/calendar";
 import { db, hasDatabase } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
@@ -92,6 +95,7 @@ export default async function PropertyPage({
   // step. With none synced (the Vercel demo, or before Airbnb is connected)
   // the site cannot know which nights are free, so it says nothing.
   const synced = calendar.channels.length > 0;
+  const reviews = await stayReviews(p.id);
   const weekend = synced ? nextFreeWeekend(blocked) : null;
 
   const trail = [
@@ -124,7 +128,7 @@ export default async function PropertyPage({
           <div className="min-w-0 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">
               <Chip icon={iconFor(p.category.iconKey)}>{p.category.name}</Chip>
-              {p.isRiderFriendly && <Chip icon="motorcycle">Rider-friendly</Chip>}
+              {p.isRiderFriendly && <RiderBadge size="lg" />}
             </div>
 
             <h1 className="t-display-l mt-5">{p.name}</h1>
@@ -506,19 +510,14 @@ export default async function PropertyPage({
           </Block>
 
           {/*
-            13 · Review structure. Built and hidden — it renders the moment real
-            reviews exist, and is deliberately never stubbed with invented ones.
-            DPR §7.6 (13), §4.6
+            13 · Reviews. Rendered the moment published reviews exist, and
+            never stubbed with invented ones. DPR §7.6 (13), §4.6
           */}
-          {p.ratingValue !== null && p.ratingCount ? (
-            <Block title="What guests said">
-              <p className="flex items-center gap-3">
-                <Icon name="star" size={20} className="fill-current text-gold-500" />
-                <span className="t-num text-2xl text-text-hi">{p.ratingValue.toFixed(1)}</span>
-                <span className="t-caption">from {plural(p.ratingCount, "review")}</span>
-              </p>
+          {reviews.length > 0 && p.ratingValue !== null && (
+            <Block title="What guests said" id="reviews">
+              <StayReviews reviews={reviews} value={p.ratingValue} count={p.ratingCount ?? reviews.length} />
             </Block>
-          ) : null}
+          )}
 
         </div>
 

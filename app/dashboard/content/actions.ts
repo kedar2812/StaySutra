@@ -34,7 +34,7 @@ export async function resetSection(key: string) {
 }
 
 const settingsSchema = z.object({
-  whatsappNumber: z.string().trim().regex(/^\d{10,15}$/, "Digits only, with country code — e.g. 918805895066"),
+  whatsappNumber: z.string().trim().regex(/^\d{10,15}$/, "Digits only, with country code — e.g. 917715073653"),
   phone: z.string().trim().min(6).max(30),
   email: z.string().trim().email("That doesn’t look like an email address"),
   instagram: z.string().trim().url("A full link, starting https://").or(z.literal("")),

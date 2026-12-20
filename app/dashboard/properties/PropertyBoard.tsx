@@ -191,11 +191,18 @@ function PropertyCard({ p }: { p: BoardProperty }) {
           <PhotoBadge tone={s.tone} dot>
             {s.label}
           </PhotoBadge>
-          {p.featured && (
-            <PhotoBadge tone="gold">
-              <AdminIcon name="star" size={11} strokeWidth={2.2} /> Featured
-            </PhotoBadge>
-          )}
+          <span className="flex gap-1.5">
+            {p.riderFriendly && (
+              <span className="inline-flex h-6 items-center gap-1 rounded-full bg-[linear-gradient(135deg,#f6d27a,#e2a92b_60%,#c48a17)] px-2.5 text-footnote font-bold text-[#2a1b00] shadow-[inset_0_1px_0_rgb(255_255_255/0.5),0_4px_12px_-4px_rgb(0_0_0/0.5)]">
+                <AdminIcon name="bike" size={13} strokeWidth={2} /> Rider
+              </span>
+            )}
+            {p.featured && (
+              <PhotoBadge tone="gold">
+                <AdminIcon name="star" size={11} strokeWidth={2.2} /> Featured
+              </PhotoBadge>
+            )}
+          </span>
         </div>
       </div>
       <div className="p-4 sm:p-5">
@@ -256,6 +263,7 @@ function PropertyRow({ p }: { p: BoardProperty }) {
       <span className="hidden w-28 text-right text-subhead tabular-nums text-fg-3 lg:block">
         {p.photos} photos · {p.maxGuests} guests
       </span>
+      <span className="hidden w-16 sm:block">{p.riderFriendly && <Badge tone="gold">Rider</Badge>}</span>
       <span className="w-20 text-right">
         <Badge tone={s.tone} dot>
           {s.label}

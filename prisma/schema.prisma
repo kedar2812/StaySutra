@@ -114,13 +114,13 @@ model Property {
   minNights    Int?    @default(1)
 
   // Pricing — display only. There are no transactions in this contract.
-  startingPrice Int?
+  startingPrice  Int?
   /// What the price is: "From", "Weekends", "Weeknights". Defaults to "From".
   priceLabel     String?
   /// The group the price is quoted for, so the page can show the honest per-head figure.
   priceGroupSize Int?
-  priceNote     String?
-  availability  AvailabilityStatus @default(ON_REQUEST)
+  priceNote      String?
+  availability   AvailabilityStatus @default(ON_REQUEST)
 
   // Rider positioning
   isRiderFriendly Boolean @default(false)
@@ -632,6 +632,7 @@ model Media {
   destinationTiles  Destination[]     @relation("DestinationTile")
   storyCovers       Story[]           @relation("StoryCover")
   submissionAssets  SubmissionAsset[]
+  studioPhotos      StudioPhoto[]
 
   @@index([folder])
 }
@@ -761,6 +762,9 @@ model CalendarFeed {
   isActive    Boolean         @default(true)
 
   lastSyncedAt   DateTime?
+  /// The last sync that succeeded. A single failed attempt (a platform
+  /// timing out) must not make the website stop showing availability.
+  lastOkAt       DateTime?
   lastStatus     String?
   lastError      String?
   lastEventCount Int?
@@ -954,6 +958,19 @@ model Coupon {
   bookings Booking[]
 }
 
+enum ReviewSource {
+  STAYSUTRA
+  AIRBNB
+  GOOGLE
+  BOOKING_COM
+  WHATSAPP
+  OTHER
+}
+
+/// Guest reviews. Written by the guest from a private link (verified: they
+/// stayed, through an enquiry the team confirmed), or entered by the team
+/// from another platform with its source shown. Nothing is public until the
+/// team publishes it.
 model Review {
   id          String  @id @default(cuid())
   propertyId  String
@@ -964,12 +981,44 @@ model Review {
   isPublished Boolean @default(false)
   ridingWith  String?
 
+  source     ReviewSource @default(STAYSUTRA)
+  /// Came through a review invite sent after a confirmed stay.
+  isVerified Boolean      @default(false)
+  /// Shown on the homepage, not only on the stay's page.
+  isFeatured Boolean      @default(false)
+  /// Month of the stay, as the guest gave it.
+  stayedOn   DateTime?
+  city       String?
+  /// A public reply from StaySutra, shown under the review.
+  reply      String?      @db.Text
+  repliedAt  DateTime?
+  /// Set when the team decides not to publish it. Kept, never deleted.
+  rejectedAt DateTime?
+  enquiryId  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
 
   @@index([propertyId, isPublished])
+  @@index([isPublished, isFeatured])
+}
+
+/// A private, single-use link that lets one guest review one stay. Only the
+/// SHA-256 of the token is stored; the token itself exists only in the link.
+model ReviewInvite {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  propertyId String
+  enquiryId  String?
+  guestName  String
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  usedAt     DateTime?
+  reviewId   String?
+
+  @@index([enquiryId])
 }
 
 model Route {
@@ -1045,27 +1094,54 @@ enum HitKind {
 model SiteHit {
   /// Generated in the browser for a page view, so the "left the page" beacon
   /// can add the time spent to the same row.
-  id         String   @id
-  kind       HitKind  @default(PAGEVIEW)
-  createdAt  DateTime @default(now())
-  visitor    String
-  path       String
-  propertyId String?
+  id          String   @id
+  kind        HitKind  @default(PAGEVIEW)
+  createdAt   DateTime @default(now())
+  visitor     String
+  path        String
+  propertyId  String?
   /// /destinations/[slug] views, by slug.
   destination String?
-  source     String
-  referrer   String?
+  source      String
+  referrer    String?
   utmSource   String?
   utmMedium   String?
   utmCampaign String?
-  device     String
-  browser    String?
-  os         String?
+  device      String
+  browser     String?
+  os          String?
   /// Seconds the page was visible, written when the visitor leaves it.
-  seconds    Int?
+  seconds     Int?
 
   @@index([createdAt])
   @@index([kind, createdAt])
   @@index([visitor, createdAt])
   @@index([propertyId, createdAt])
+}
+
+/**
+ * ─── Studio ─────────────────────────────────────────────────────────────
+ */
+
+/// The owner's photography, shown as a portfolio on /studio. Each photo is a
+/// Media row (uploaded at a higher resolution than site photos); this adds
+/// how it is presented.
+model StudioPhoto {
+  id          String    @id @default(cuid())
+  mediaId     String
+  title       String?
+  caption     String?   @db.Text
+  location    String?
+  /// Groups photos on the page ("Roads", "Monsoon", "Stays" …).
+  series      String?
+  takenOn     DateTime?
+  isPublished Boolean   @default(true)
+  sortOrder   Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@index([isPublished, sortOrder])
 }

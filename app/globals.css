@@ -617,6 +617,125 @@
 }
 
 /*
+ * The rider-friendly badge (components/site/RiderBadge.tsx).
+ *
+ * A dark lens over the photograph, a gold rim drawn as a masked gradient ring
+ * (the same technique as .glass-liquid), foil lettering, and a sheen that
+ * crosses it every few seconds and on card hover.
+ */
+@layer components {
+  .rider-badge {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    overflow: hidden;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 55%),
+      rgb(7 14 26 / 0.72);
+    /* -webkit- first, standard last. See the note on .glass. */
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow:
+      0 6px 18px -6px rgb(0 0 0 / 0.55),
+      0 0 22px -8px rgb(233 185 60 / 0.55);
+  }
+  .rider-badge-sm {
+    height: 1.625rem;
+    padding: 0 0.7rem 0 0.55rem;
+    font-size: 0.6875rem;
+  }
+  .rider-badge-md {
+    height: 1.875rem;
+    padding: 0 0.85rem 0 0.65rem;
+    font-size: 0.75rem;
+  }
+  .rider-badge-lg {
+    height: 2.25rem;
+    padding: 0 1.05rem 0 0.8rem;
+    font-size: 0.8125rem;
+  }
+  /* The rim: brightest where the light lands, top left. */
+  .rider-badge::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, #fbe7a6 0%, #e9b93c 30%, #8a6516 55%, #f2c75c 80%, #fff1c4 100%);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  /* The sheen. */
+  .rider-badge::after {
+    content: "";
+    position: absolute;
+    inset: -40% auto -40% -60%;
+    width: 45%;
+    transform: skewX(-20deg) translateX(0);
+    background: linear-gradient(90deg, transparent, rgb(255 244 210 / 0.55), transparent);
+    pointer-events: none;
+    animation: rider-sheen 5.5s var(--ease-out-quint) 1.2s infinite;
+  }
+  .group:hover .rider-badge::after {
+    animation: rider-sheen-once 900ms var(--ease-out-quint);
+  }
+  .rider-badge-icon {
+    color: #f2c75c;
+    filter: drop-shadow(0 0 6px rgb(242 199 92 / 0.45));
+  }
+  .rider-badge-text {
+    background: linear-gradient(180deg, #fff4d0 0%, #f2c75c 55%, #d9a52e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+@keyframes rider-sheen {
+  0%,
+  72% {
+    transform: skewX(-20deg) translateX(0);
+  }
+  100% {
+    transform: skewX(-20deg) translateX(420%);
+  }
+}
+@keyframes rider-sheen-once {
+  from {
+    transform: skewX(-20deg) translateX(0);
+  }
+  to {
+    transform: skewX(-20deg) translateX(420%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rider-badge::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .rider-badge {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgb(7 14 26 / 0.95);
+  }
+}
+
+/*
  * One WhatsApp button, ever.
  *
  * The site layout renders a global float; property and destination pages

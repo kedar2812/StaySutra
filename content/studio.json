@@ -1,0 +1,203 @@
+{
+  "_note": "Placeholder portfolio for the Studio page, drawn from the site's existing photography. Shown only until the owner publishes their own photographs from Dashboard → Studio. Tracked in docs/CONTENT-GAPS.md.",
+  "photos": [
+    {
+      "id": "seed-1",
+      "src": "/media/lifestyle/rider-and-motorcycle.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "A rider leaning on her motorcycle on a hillside above a misty valley",
+      "title": "Above the valley",
+      "caption": null,
+      "location": null,
+      "series": "Roads"
+    },
+    {
+      "id": "seed-2",
+      "src": "/media/lifestyle/pine-road-portrait.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "A narrow road winding uphill through pine trees",
+      "title": "Through the pines",
+      "caption": null,
+      "location": null,
+      "series": "Roads"
+    },
+    {
+      "id": "seed-3",
+      "src": "/media/lifestyle/low-tide-sunset.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "A wide beach at low tide, the sunset reflected in pools on the sand",
+      "title": "Low tide",
+      "caption": null,
+      "location": null,
+      "series": "Coast"
+    },
+    {
+      "id": "seed-4",
+      "src": "/media/lifestyle/motorcycle-high-pass.jpg",
+      "width": 1179,
+      "height": 1771,
+      "alt": "A loaded touring motorcycle parked on a high mountain road",
+      "title": "The high pass",
+      "caption": null,
+      "location": null,
+      "series": "Roads"
+    },
+    {
+      "id": "seed-5",
+      "src": "/media/lifestyle/cloud-ridge.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "Cloud settling over a forested ridge",
+      "title": "Cloud on the ridge",
+      "caption": null,
+      "location": null,
+      "series": "Monsoon"
+    },
+    {
+      "id": "seed-6",
+      "src": "/media/lifestyle/beach-dusk.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "A beach at dusk, the last light on wet sand",
+      "title": "Last light",
+      "caption": null,
+      "location": null,
+      "series": "Coast"
+    },
+    {
+      "id": "seed-7",
+      "src": "/media/lifestyle/valley-cloud.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "A wide green valley under low cloud",
+      "title": "Valley under cloud",
+      "caption": null,
+      "location": null,
+      "series": "Monsoon"
+    },
+    {
+      "id": "seed-8",
+      "src": "/media/lifestyle/chai-view.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "A steel cup of tea held up against a hill view",
+      "title": "Chai with a view",
+      "caption": null,
+      "location": null,
+      "series": "Moments"
+    },
+    {
+      "id": "seed-9",
+      "src": "/media/lifestyle/cliff-bay.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "Waves breaking in a bay beneath cliffs",
+      "title": "The bay",
+      "caption": null,
+      "location": null,
+      "series": "Coast"
+    },
+    {
+      "id": "seed-10",
+      "src": "/media/lifestyle/bonfire-lodge.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "A bonfire outside a lit lodge among pines at night",
+      "title": "Fire by the lodge",
+      "caption": null,
+      "location": null,
+      "series": "Moments"
+    },
+    {
+      "id": "seed-11",
+      "src": "/media/lifestyle/plateau-dusk.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "Green plateau and forest at dusk",
+      "title": "Plateau at dusk",
+      "caption": null,
+      "location": null,
+      "series": "Monsoon"
+    },
+    {
+      "id": "seed-12",
+      "src": "/media/lifestyle/pine-sunset.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "Pine trees silhouetted against an orange sunset",
+      "title": "Pines at sunset",
+      "caption": null,
+      "location": null,
+      "series": "Roads"
+    },
+    {
+      "id": "seed-13",
+      "src": "/media/lifestyle/beach-boat.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "A painted fishing boat drawn up on a quiet beach",
+      "title": "Drawn up for the day",
+      "caption": null,
+      "location": null,
+      "series": "Coast"
+    },
+    {
+      "id": "seed-14",
+      "src": "/media/lifestyle/misty-hillside.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "Terraced hillside and a village in mist",
+      "title": "Village in the mist",
+      "caption": null,
+      "location": null,
+      "series": "Monsoon"
+    },
+    {
+      "id": "seed-15",
+      "src": "/media/lifestyle/open-arms.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "A traveller with arms outstretched facing the mountains",
+      "title": "Arrival",
+      "caption": null,
+      "location": null,
+      "series": "Moments"
+    },
+    {
+      "id": "seed-16",
+      "src": "/media/lifestyle/lake-boats.jpg",
+      "width": 1920,
+      "height": 1440,
+      "alt": "Rows of boats on a lakeshore under storm clouds",
+      "title": "Before the storm",
+      "caption": null,
+      "location": null,
+      "series": "Monsoon"
+    },
+    {
+      "id": "seed-17",
+      "src": "/media/lifestyle/sea-sunset.jpg",
+      "width": 1440,
+      "height": 1920,
+      "alt": "The sun setting over the sea",
+      "title": "Sunset over the sea",
+      "caption": null,
+      "location": null,
+      "series": "Coast"
+    },
+    {
+      "id": "seed-18",
+      "src": "/media/lifestyle/river-stones.jpg",
+      "width": 1280,
+      "height": 1920,
+      "alt": "A mountain stream running over stones, seen from above",
+      "title": "Stream",
+      "caption": null,
+      "location": null,
+      "series": "Moments"
+    }
+  ]
+}
