@@ -22,14 +22,20 @@ if (!email || !["OWNER", "MANAGER", "EDITOR"].includes(role)) {
 const prisma = new PrismaClient();
 const password = process.env.PASSWORD || randomBytes(9).toString("base64url");
 
-prisma.user
-  .upsert({
+async function main() {
+  const passwordHash = await hash(password);
+  const u = await prisma.user.upsert({
     where: { email },
-    create: { email, name, role, passwordHash: await hash(password) },
-    update: { passwordHash: await hash(password), isActive: true },
-  })
-  .then((u) => {
-    console.log(`${u.email} (${u.role}) is ready.`);
-    if (!process.env.PASSWORD) console.log(`Password: ${password}   ← shown once; change it after signing in.`);
+    create: { email, name, role, passwordHash },
+    update: { passwordHash, isActive: true },
+  });
+  console.log(`${u.email} (${u.role}) is ready.`);
+  if (!process.env.PASSWORD) console.log(`Password: ${password}   ← shown once; change it after signing in.`);
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
   })
   .finally(() => prisma.$disconnect());
