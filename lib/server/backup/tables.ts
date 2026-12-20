@@ -37,13 +37,15 @@ export interface Table {
   ignore?: string[];
   /** A running history: rows are added when missing and never questioned. */
   log?: boolean;
+  /** Fields that name a file on disk, which goes in the backup too. */
+  files?: string[];
 }
 
 export type Group = "properties" | "photos" | "enquiries" | "calendar" | "reviews" | "website" | "destinations" | "stories" | "studio" | "lists" | "submissions" | "history";
 
 export const GROUPS: { id: Group; label: string }[] = [
   { id: "properties", label: "Properties" },
-  { id: "photos", label: "Photos" },
+  { id: "photos", label: "Photos and videos" },
   { id: "enquiries", label: "Enquiries" },
   { id: "calendar", label: "Calendar" },
   { id: "reviews", label: "Reviews" },
@@ -63,7 +65,7 @@ const list = (name: string, model: string): Table => ({ name, model, group: "lis
 
 /** In an order where everything a record points at comes before it. */
 export const TABLES: Table[] = [
-  { name: "media", model: "Media", group: "photos", key: by("storageKey"), title: (r) => str(r.originalName) || str(r.alt), refs: { uploadedById: "user" } },
+  { name: "media", model: "Media", group: "photos", key: by("storageKey"), title: (r) => str(r.originalName) || str(r.alt), refs: { uploadedById: "user" }, files: ["storageKey"] },
   list("category", "Category"),
   list("amenity", "Amenity"),
   list("facility", "Facility"),
@@ -88,6 +90,7 @@ export const TABLES: Table[] = [
       { relation: "nearbyPlaces", model: "NearbyPlace", parent: "propertyId" },
     ],
   },
+  { name: "propertyVideo", model: "PropertyVideo", group: "photos", key: by("storageKey"), title: (r) => str(r.title) || str(r.originalName), refs: { propertyId: "property" }, files: ["storageKey", "posterKey"] },
   { name: "slugRedirect", model: "SlugRedirect", group: "website", key: (r) => `${str(r.entity)}|${str(r.fromSlug)}`, title: (r) => `Old address: ${str(r.fromSlug)}` },
   { name: "studioPhoto", model: "StudioPhoto", group: "studio", key: by("id"), title: (r) => str(r.title) || "Untitled photo", refs: { mediaId: "media" } },
   { name: "siteSection", model: "SiteSection", group: "website", key: by("key"), title: by("label"), refs: { updatedById: "user" } },

@@ -13,7 +13,7 @@ export const metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const me = await requireUser();
   const owner = can(me.role, "backup.manage");
-  const [sessions, here, { site }, backups, media] = await Promise.all([
+  const [sessions, here, { site }, backups, media, video] = await Promise.all([
     db.session.findMany({
       where: { userId: me.id, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -23,6 +23,7 @@ export default async function SettingsPage() {
     getContent(),
     owner ? listBackups() : [],
     db.media.aggregate({ _count: true, _sum: { sizeBytes: true } }),
+    db.propertyVideo.aggregate({ where: { status: "READY" }, _count: true, _sum: { sizeBytes: true } }),
   ]);
   const s = site.settings;
   const emailOn = Boolean(process.env.RESEND_API_KEY?.trim());
@@ -35,7 +36,7 @@ export default async function SettingsPage() {
       devices={sessions.map((d) => ({ name: deviceName(d.userAgent), since: day.format(d.createdAt), here: d.id === here }))}
       emailOn={emailOn}
       hub={await settingsHub(me, { devices: sessions.length, emailOn, lastBackup: last ? day.format(new Date(last.at)) : null, phone: s.phone })}
-      backup={owner ? { files: backups, photos: media._count, photoBytes: media._sum.sizeBytes ?? 0 } : null}
+      backup={owner ? { files: backups, photos: media._count, videos: video._count, fileBytes: (media._sum.sizeBytes ?? 0) + (video._sum.sizeBytes ?? 0) } : null}
       business={
         can(me.role, "content.edit")
           ? {

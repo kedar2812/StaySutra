@@ -32,8 +32,8 @@ import { db, delegate, GROUPS, inLocalNames, MissingRef, read, readTable, sameRe
 const MAX_ENTRIES = 100_000;
 const MAX_DATA = 512 * 1024 * 1024;
 
-/** Photos only, named the way the dashboard names them. */
-const PHOTO_KEY = /^(?:media|\/media)(?:\/[\w-]+)+\.(?:jpe?g|png|webp|avif)$/i;
+/** Photos and videos only, named the way the dashboard names them. */
+const MEDIA_KEY = /^(?:(?:media|\/media)(?:\/[\w-]+)+\.(?:jpe?g|png|webp|avif)|media\/videos\/[\w-]+\.mp4)$/i;
 const SUBMISSION_KEY = /^submissions\/[\w-]+\/(?:photos|documents)\/[\w-]+\.(?:jpe?g|png|webp|pdf)$/i;
 
 const DAMAGED = "This backup is damaged or incomplete, so nothing was imported. Try another copy of it.";
@@ -134,7 +134,7 @@ async function readManifest(zip: Archive): Promise<Manifest> {
   if (m.format !== FORMAT || !Array.isArray(m.files)) throw new UserError("That zip is not a StaySutra backup. Choose the one you exported from this page.");
   if (m.version > VERSION) throw new UserError("This backup was made by a newer version of the dashboard. Update this one first.");
   for (const f of m.files) {
-    const okay = typeof f.key === "string" && (PHOTO_KEY.test(f.key) || SUBMISSION_KEY.test(f.key));
+    const okay = typeof f.key === "string" && (MEDIA_KEY.test(f.key) || SUBMISSION_KEY.test(f.key));
     if (!okay || zip.entries.get(f.path)?.uncompressedSize !== f.bytes) throw new UserError(DAMAGED);
   }
   return m;
@@ -253,7 +253,7 @@ export async function applyBackup(path: string, choices: Choices, me: { id: stri
     const a = await analyse(zip);
     const media = [...a.matches].find(([t]) => t.name === "media")![1];
 
-    // Which files to bring in: photos new to the library or missing from its disk, and submissions.
+    // Which files to bring in: ones new here or missing from the disk, and submissions.
     const wanted: { file: FileEntry; to: string; onDone?: () => void }[] = [];
     let missing = 0;
     const skip = new Set<string>();
@@ -261,21 +261,32 @@ export async function applyBackup(path: string, choices: Choices, me: { id: stri
       const file = a.files.get(m.key);
       if (m.state === "new" && a.twins.has(m.key) && choices.duplicates === "skip") {
         a.ids.get("media")!.set(m.key, a.twins.get(m.key)!.id);
-        skip.add(m.key);
+        skip.add(`media:${m.key}`);
         continue;
       }
-      if (!PHOTO_KEY.test(m.key)) throw new UserError(DAMAGED);
+      if (!MEDIA_KEY.test(m.key)) throw new UserError(DAMAGED);
       if ((await fileSize(photoPath(m.key))) !== null) continue;
       if (!file) {
         if (m.state === "new") {
           missing++;
-          skip.add(m.key);
+          skip.add(`media:${m.key}`);
         }
         continue;
       }
       // The site's own photo set cannot be written to, so a photo from there goes in as an upload.
       const key = m.key.startsWith("/") ? `media/restored/${createId()}.${m.key.split(".").pop()!.toLowerCase()}` : m.key;
       wanted.push({ file, to: key, onDone: () => (m.rec = { ...m.rec, storageKey: key }) });
+    }
+    for (const m of [...a.matches].find(([t]) => t.name === "propertyVideo")![1]) {
+      const keys = [String(m.rec.storageKey), String(m.rec.posterKey)];
+      if (!keys.every((k) => k.startsWith("media/") && MEDIA_KEY.test(k))) throw new UserError(DAMAGED);
+      const lost: string[] = [];
+      for (const k of keys) if ((await fileSize(safePath(k))) === null) lost.push(k);
+      if (lost.every((k) => a.files.has(k))) wanted.push(...lost.map((k) => ({ file: a.files.get(k)!, to: k })));
+      else if (m.state === "new") {
+        missing++;
+        skip.add(`propertyVideo:${m.key}`);
+      }
     }
     for (const f of a.manifest.files) if (SUBMISSION_KEY.test(f.key) && (await fileSize(safePath(f.key))) === null) wanted.push({ file: f, to: f.key });
 
@@ -289,7 +300,7 @@ export async function applyBackup(path: string, choices: Choices, me: { id: stri
     try {
       let done = 0;
       for (const w of wanted) {
-        onProgress("Copying photos", done, total);
+        onProgress("Copying photos and videos", done, total);
         written.push(await bringIn(zip, w.file, w.to));
         w.onDone?.();
         done += w.file.bytes;
@@ -326,7 +337,7 @@ async function writeRecords(tx: Parameters<typeof delegate>[0], a: Analysis, cho
     const taken = new Set(ms.some((m) => m.state === "new") ? (await model.findMany({ select: { id: true } })).map((r) => r.id as string) : []);
     for (const m of ms) {
       if (done++ % 25 === 0) onProgress("Writing records", done, total);
-      if (table.name === "media" && skip.has(m.key)) continue;
+      if (skip.has(`${table.name}:${m.key}`)) continue;
       if (m.state === "same") continue;
       if (m.state === "different" && (choices.items[`${table.name}:${m.key}`] ?? choices.groups[table.group] ?? "keep") === "keep") {
         out.kept++;
@@ -335,8 +346,8 @@ async function writeRecords(tx: Parameters<typeof delegate>[0], a: Analysis, cho
       try {
         const { data, children } = read(table, m.rec, a.ids, me);
         const { id: backupId, ...fields } = data;
-        // A photo keeps the file it already has here.
-        if (table.name === "media" && m.state === "different") delete fields.storageKey;
+        // A photo or video keeps the file it already has here.
+        if (m.state === "different") for (const f of table.files ?? []) delete fields[f];
         let id = m.id;
         if (id) {
           await model.update({ where: { id }, data: fields });
@@ -429,6 +440,7 @@ async function isWhatItSays(path: string, key: string): Promise<boolean> {
     case "webp":
       return text.startsWith("RIFF") && text.slice(8) === "WEBP";
     case "avif":
+    case "mp4":
       return text.slice(4, 8) === "ftyp";
     case "pdf":
       return text.startsWith("%PDF-");

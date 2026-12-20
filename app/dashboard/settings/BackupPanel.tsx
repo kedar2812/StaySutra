@@ -7,6 +7,7 @@ import { AdminIcon } from "@/components/admin/icons";
 import { ConfirmDialog } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { safe } from "@/lib/connection";
+import { plural } from "@/lib/utils";
 import type { BackupFile } from "@/lib/server/backup/store";
 import * as server from "./backup-actions";
 import { gb, PasswordSheet, Problem, withPassword, WorkBar, type Ask, type Work } from "./backup-ui";
@@ -18,7 +19,8 @@ const deleteBackup = safe(server.deleteBackup);
 export interface BackupInfo {
   files: BackupFile[];
   photos: number;
-  photoBytes: number;
+  videos: number;
+  fileBytes: number;
 }
 
 const when = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -80,7 +82,7 @@ export function BackupPanel({ info }: { info: BackupInfo }) {
 
   const inside = [
     "Properties, prices and calendars",
-    `${info.photos} photos (${gb(info.photoBytes)}), sorted into folders`,
+    `${plural(info.photos, "photo")}${info.videos ? ` and ${plural(info.videos, "video")}` : ""} (${gb(info.fileBytes)}), in folders`,
     "Enquiries, notes and reviews",
     "Website words, page photos and settings",
     "Stories, destinations and Studio",
@@ -90,7 +92,7 @@ export function BackupPanel({ info }: { info: BackupInfo }) {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Export everything" description="One zip with all of the dashboard’s data and photos. Keep it as a backup, or use it to move to another server." />
+        <CardHeader title="Export everything" description="One zip with all of the dashboard’s data, photos and videos. Keep it as a backup, or use it to move to another server." />
         <ul className="mb-5 grid gap-x-6 gap-y-1.5 text-subhead text-fg-2 sm:grid-cols-2">
           {inside.map((t) => (
             <li key={t} className="flex items-center gap-2">

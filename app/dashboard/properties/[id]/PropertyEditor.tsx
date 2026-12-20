@@ -26,6 +26,7 @@ import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/ad
 import { nightRates, priceExtras } from "@/lib/pricing";
 import { cn, inr } from "@/lib/utils";
 import { connectionProblem, safe } from "@/lib/connection";
+import { VideoSection } from "./VideoSection";
 import * as server from "../actions";
 import { checkSlug, duplicateProperty, type PropertyInput } from "../actions";
 
@@ -39,7 +40,7 @@ type Opt = { id: string; name: string };
 
 const TABS: { value: Tab; label: string; icon: AdminIconName }[] = [
   { value: "basics", label: "Basics", icon: "edit" },
-  { value: "gallery", label: "Photos", icon: "image" },
+  { value: "gallery", label: "Photos & video", icon: "image" },
   { value: "rooms", label: "Rooms & rules", icon: "bed" },
   { value: "pricing", label: "Pricing", icon: "rupee" },
   { value: "amenities", label: "Amenities", icon: "sparkle" },
@@ -352,7 +353,12 @@ export function PropertyEditor({
               </div>
             )}
 
-            {tab === "gallery" && <GalleryTab images={draft.images} onChange={(images) => set("images", images)} />}
+            {tab === "gallery" && (
+              <div className="space-y-4">
+                <GalleryTab images={draft.images} onChange={(images) => set("images", images)} />
+                <VideoSection propertyId={draft.id} />
+              </div>
+            )}
 
             {tab === "rooms" && (
               <div className="space-y-4">

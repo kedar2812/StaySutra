@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { authorize, Forbidden, type SessionUser } from "../auth";
+import { authorize, Forbidden, type Capability, type SessionUser } from "../auth";
 import { UserError } from "../action";
 
-/** The signed-in owner, on a request that came from the dashboard itself. */
-export async function ownerOnly(request: Request): Promise<SessionUser | NextResponse> {
+export const ownerOnly = (request: Request) => signedIn(request, "backup.manage");
+
+/** Someone allowed to do this, on a request that came from the dashboard itself. */
+export async function signedIn(request: Request, capability: Capability): Promise<SessionUser | NextResponse> {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin") return NextResponse.json({ error: "Open this from the dashboard." }, { status: 403 });
   try {
-    return await authorize("backup.manage");
+    return await authorize(capability);
   } catch (e) {
     return NextResponse.json({ error: e instanceof Forbidden ? e.message : "Sign in again." }, { status: 401 });
   }

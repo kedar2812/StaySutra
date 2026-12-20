@@ -1,4 +1,10 @@
 import { syncAllFeeds } from "./lib/server/calendar";
+import { work as convertVideos } from "./lib/server/video";
+
+/** Carries on with any video a restart interrupted. */
+export function resumeVideos() {
+  if (process.env.DATABASE_URL && !process.env.VERCEL) setTimeout(() => void convertVideos(), 10_000).unref?.();
+}
 
 /** Keeps every connected calendar fresh. Started once, by instrumentation.ts. */
 export function startCalendarSync() {

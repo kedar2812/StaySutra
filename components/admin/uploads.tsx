@@ -4,10 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AdminIcon } from "./icons";
 import { IconButton, ProgressRing } from "./ui";
+import * as server from "@/app/dashboard/properties/video-actions";
+import { safe } from "@/lib/connection";
+import { sendInPieces } from "@/lib/pieces";
+import { isVideo, MAX_VIDEO_BYTES } from "@/lib/video";
 import { cn } from "@/lib/utils";
 
 /**
- * Every photo upload in the dashboard goes through here.
+ * Every photo and video upload in the dashboard goes through here.
  *
  * One queue for the whole session, held above the pages, so an upload keeps
  * going when you move to another screen. Three files travel at once; the
@@ -19,6 +23,10 @@ import { cn } from "@/lib/utils";
  * XHR rather than fetch: fetch still cannot report upload progress in every
  * browser the team uses.
  */
+
+const beginVideo = safe(server.startVideo);
+const finishVideo = safe(server.finishVideo);
+const cancelVideo = safe(server.cancelVideo);
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const PARALLEL = 3;
@@ -39,6 +47,8 @@ export interface UploadTask {
   id: string;
   scope: string;
   folder: string | null;
+  /** Set on a video: the stay it belongs to. */
+  propertyId?: string;
   file: File;
   name: string;
   size: number;
@@ -48,6 +58,8 @@ export interface UploadTask {
   /** Bytes per second, smoothed. */
   speed: number;
   error?: string;
+  /** Said in place of the speed, while a video waits out a bad connection. */
+  note?: string;
   /** It failed on the way, not at the server, so it is worth sending again. */
   dropped?: boolean;
   result?: UploadResult;
@@ -58,7 +70,8 @@ type Listener = (item: UploadResult) => void;
 
 interface UploadsCtx {
   tasks: UploadTask[];
-  add: (files: FileList | File[], opts: { scope: string; folder: string | null }) => number;
+  /** With a propertyId, the files are videos for that stay. */
+  add: (files: FileList | File[], opts: { scope: string; folder: string | null; propertyId?: string }) => number;
   cancel: (id: string) => void;
   retry: (id: string) => void;
   dismiss: (id: string) => void;
@@ -78,10 +91,12 @@ export function useUploads() {
 
 const isImage = (f: File) => f.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|avif|gif|tiff?)$/i.test(f.name);
 
+const sendable = (t: UploadTask) => (t.propertyId ? isVideo(t.file) && t.size <= MAX_VIDEO_BYTES : isImage(t.file) && t.size <= MAX_BYTES);
+
 export function UploadProvider({ children }: { children: React.ReactNode }) {
   const [tasks, setTasks] = useState<UploadTask[]>([]);
   const [trayOpen, setTrayOpen] = useState(false);
-  const xhrs = useRef(new Map<string, XMLHttpRequest>());
+  const xhrs = useRef(new Map<string, { abort: () => void }>());
   const listeners = useRef(new Map<string, Set<Listener>>());
   const seq = useRef(0);
   /** Recent (time, bytes) readings per upload, for an honest speed. */
@@ -107,7 +122,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     setTasks((all) => all.map((t) => (t.id === id ? { ...t, ...p } : t)));
   }, []);
 
-  const add = useCallback<UploadsCtx["add"]>((files, { scope, folder }) => {
+  const add = useCallback<UploadsCtx["add"]>((files, { scope, folder, propertyId }) => {
     const list = Array.from(files);
     const next: UploadTask[] = list.map((file) => {
       const id = `u${++seq.current}-${Date.now().toString(36)}`;
@@ -115,6 +130,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
         id,
         scope,
         folder,
+        propertyId,
         file,
         name: file.name,
         size: file.size,
@@ -124,6 +140,11 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
         speed: 0,
       };
       // Refuse what the server would refuse, before a single byte is sent.
+      if (propertyId) {
+        if (!isVideo(file)) return { ...base, status: "error", error: "Not a video we can use. Choose an MP4, MOV or WebM." };
+        if (file.size > MAX_VIDEO_BYTES) return { ...base, status: "error", error: "Over the 1 GB limit. Trim it on your phone first." };
+        return base;
+      }
       if (!isImage(file)) return { ...base, status: "error", error: "Not a photo — use JPEG, PNG, WebP or HEIC." };
       if (file.size > MAX_BYTES) return { ...base, status: "error", error: `${(file.size / 1048576).toFixed(0)} MB is over the 25 MB limit.` };
       return base;
@@ -148,7 +169,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!uploading) return;
     const timer = setInterval(() => {
-      setTasks((all) => all.map((t) => (t.status === "uploading" ? { ...t, speed: windowSpeed(t.id) } : t)));
+      setTasks((all) => all.map((t) => (t.status === "uploading" && !t.propertyId ? { ...t, speed: windowSpeed(t.id) } : t)));
     }, 1000);
     return () => clearInterval(timer);
   }, [uploading, windowSpeed]);
@@ -163,7 +184,33 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     [patch],
   );
 
+  /** A video is too big for one request: it goes in pieces, then the server converts it. */
+  async function startVideo(task: UploadTask, propertyId: string) {
+    const abort = new AbortController();
+    xhrs.current.set(task.id, abort);
+    patch(task.id, { status: "uploading", loaded: 0, speed: 0, error: undefined, note: undefined });
+    let id: string | null = null;
+    const fail = (error: string) => {
+      if (id) void cancelVideo(id);
+      xhrs.current.delete(task.id);
+      if (!abort.signal.aborted) patch(task.id, { status: "error", error });
+    };
+    const begun = await beginVideo(propertyId, task.size);
+    if (!begun.ok) return fail(begun.error);
+    id = begun.data.id;
+    if (abort.signal.aborted) return fail("");
+    try {
+      await sendInPieces(`/api/admin/video/upload?id=${id}`, task.file, abort.signal, (loaded, speed, note) => patch(task.id, { loaded, speed, note }));
+    } catch (e) {
+      return fail((e as Error).message);
+    }
+    const done = await finishVideo({ id, propertyId, name: task.name, bytes: task.size });
+    if (!done.ok) return fail(done.error);
+    finish(task, { id, src: "", alt: "", width: 0, height: 0 });
+  }
+
   function start(task: UploadTask) {
+    if (task.propertyId) return void startVideo(task, task.propertyId);
     const xhr = new XMLHttpRequest();
     xhrs.current.set(task.id, xhr);
     const form = new FormData();
@@ -223,7 +270,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
 
   const retry = useCallback((id: string) => {
     setTasks((all) =>
-      all.map((t) => (t.id === id && t.status === "error" && isImage(t.file) && t.size <= MAX_BYTES ? { ...t, status: "queued", loaded: 0, speed: 0, error: undefined } : t)),
+      all.map((t) => (t.id === id && t.status === "error" && sendable(t) ? { ...t, status: "queued", loaded: 0, speed: 0, error: undefined } : t)),
     );
   }, []);
 
@@ -331,6 +378,8 @@ export function UploadTray() {
   const reduced = useReducedMotion();
   const s = summarise(tasks);
   const show = trayOpen && tasks.length > 0;
+  const videos = tasks.filter((t) => t.propertyId).length;
+  const noun = (n: number) => `${videos === 0 ? "photo" : videos === tasks.length ? "video" : "file"}${n === 1 ? "" : "s"}`;
 
   useEffect(() => {
     if (!tasks.length) setTrayOpen(false);
@@ -338,11 +387,11 @@ export function UploadTray() {
 
   const headline = s.busy
     ? s.processingOnly
-      ? `Finishing ${s.busy} ${s.busy === 1 ? "photo" : "photos"}`
-      : `Uploading ${s.busy} ${s.busy === 1 ? "photo" : "photos"}`
+      ? `Finishing ${s.busy} ${noun(s.busy)}`
+      : `Uploading ${s.busy} ${noun(s.busy)}`
     : s.failed
       ? `${s.failed} ${s.failed === 1 ? "upload needs" : "uploads need"} attention`
-      : `${s.done} ${s.done === 1 ? "photo" : "photos"} uploaded`;
+      : `${s.done} ${noun(s.done)} uploaded`;
 
   return (
     <AnimatePresence>
@@ -362,7 +411,7 @@ export function UploadTray() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-callout font-semibold text-fg">{headline}</p>
               <p className="truncate text-footnote tabular-nums text-fg-3">
-                {s.busy ? (s.processingOnly ? "Resizing and removing location data" : [`${Math.round(s.progress * 100)}%`, s.speed >= 1024 ? `${mb(s.speed)}/s` : "slow connection", eta(s.eta)].filter(Boolean).join("  ·  ")) : "Saved to the media library"}
+                {s.busy ? (s.processingOnly ? "Resizing and removing location data" : [`${Math.round(s.progress * 100)}%`, s.speed >= 1024 ? `${mb(s.speed)}/s` : "slow connection", eta(s.eta)].filter(Boolean).join("  ·  ")) : !s.done ? "See what went wrong below" : videos ? "Now being prepared for the website" : "Saved to the media library"}
               </p>
             </div>
             {!s.busy && <IconButton icon="close" label="Clear finished" size={30} onClick={clearFinished} />}
@@ -396,7 +445,7 @@ export function UploadTray() {
 
 function TaskRow({ task: t, onCancel, onRetry, onDismiss }: { task: UploadTask; onCancel: () => void; onRetry: () => void; onDismiss: () => void }) {
   const pct = t.size ? t.loaded / t.size : 0;
-  const recoverable = t.status === "error" && isImage(t.file) && t.size <= MAX_BYTES;
+  const recoverable = t.status === "error" && sendable(t);
   return (
     <div className="flex items-center gap-3 rounded-[14px] px-2.5 py-2">
       <span className="relative size-11 shrink-0 overflow-hidden rounded-[10px] bg-fill-2">
@@ -405,7 +454,7 @@ function TaskRow({ task: t, onCancel, onRetry, onDismiss }: { task: UploadTask; 
           <img src={t.preview} alt="" className={cn("size-full object-cover transition-[filter,opacity] duration-500", t.status === "queued" || t.status === "uploading" ? "opacity-60 saturate-50" : "")} />
         ) : (
           <span className="grid size-full place-items-center text-fg-3">
-            <AdminIcon name="image" size={18} />
+            <AdminIcon name={t.propertyId ? "camera" : "image"} size={18} />
           </span>
         )}
         {t.status === "done" && (
@@ -418,11 +467,12 @@ function TaskRow({ task: t, onCancel, onRetry, onDismiss }: { task: UploadTask; 
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-subhead font-medium text-fg">{t.name}</p>
-        <p className={cn("mt-0.5 truncate text-footnote tabular-nums", t.status === "error" ? "text-neg-text" : "text-fg-3")}>
+        <p className={cn("mt-0.5 text-footnote tabular-nums", t.status === "error" ? "text-neg-text" : "truncate text-fg-3")}>
           {t.status === "queued" && `Waiting · ${mb(t.size)}`}
-          {t.status === "uploading" && `${mb(t.loaded)} of ${mb(t.size)}  ·  ${t.speed >= 1024 ? `${mb(t.speed)}/s  ·  ${eta((t.size - t.loaded) / t.speed)}` : t.loaded ? "slow connection…" : "starting…"}`}
+          {t.status === "uploading" && t.note}
+          {t.status === "uploading" && !t.note && `${mb(t.loaded)} of ${mb(t.size)}  ·  ${t.speed >= 1024 ? `${mb(t.speed)}/s  ·  ${eta((t.size - t.loaded) / t.speed)}` : t.loaded ? "slow connection…" : "starting…"}`}
           {t.status === "processing" && "Processing…"}
-          {t.status === "done" && `Uploaded · ${t.result ? `${t.result.width} × ${t.result.height}` : mb(t.size)}`}
+          {t.status === "done" && `Uploaded · ${t.result?.width ? `${t.result.width} × ${t.result.height}` : mb(t.size)}`}
           {t.status === "error" && t.error}
         </p>
         {(t.status === "uploading" || t.status === "processing" || t.status === "queued") && (

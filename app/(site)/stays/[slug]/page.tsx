@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/site/PageHero";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
 import { JsonLd } from "@/components/site/JsonLd";
 import { PropertyMap } from "@/components/site/PropertyMap";
+import { StayVideos } from "@/components/site/StayVideos";
 import { Chip } from "@/components/primitives/Chip";
 import { Icon, iconFor } from "@/components/primitives/Icon";
 import { Rule } from "@/components/primitives/Rule";
@@ -20,10 +21,11 @@ import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
 import { RiderBadge } from "@/components/site/RiderBadge";
 import { StayReviews } from "@/components/site/GuestReviews";
 import { stayReviews } from "@/lib/server/reviews";
+import { stayVideos } from "@/lib/server/stay-videos";
 import { getBlockedRanges, getCalendarStatus } from "@/lib/server/calendar";
 import { db, hasDatabase } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
-import { breadcrumbSchema, lodgingSchema, pageMeta } from "@/lib/seo";
+import { breadcrumbSchema, lodgingSchema, pageMeta, videoSchema } from "@/lib/seo";
 import { waMessage, whatsappLink } from "@/lib/site";
 import { clockTime, plural } from "@/lib/utils";
 import { nightRates, priceExtras, priceLine } from "@/lib/pricing";
@@ -100,7 +102,7 @@ export default async function PropertyPage({
   // step. With none synced (the Vercel demo, or before Airbnb is connected)
   // the site cannot know which nights are free, so it says nothing.
   const synced = calendar.channels.length > 0;
-  const reviews = await stayReviews(p.id);
+  const [reviews, videos] = await Promise.all([stayReviews(p.id), stayVideos(p.id)]);
   const weekend = synced ? nextFreeWeekend(blocked) : null;
 
   const trail = [
@@ -176,6 +178,16 @@ export default async function PropertyPage({
               </a>
             </li>
           )}
+          {videos.length > 0 && (
+            <li>
+              <a href="#video" className="press-sm flex items-center gap-2 transition-colors hover:text-text-hi">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" className="text-gold-500" aria-hidden>
+                  <path d="M8 5.5v13l11-6.5z" />
+                </svg>
+                Watch the {videos.length > 1 ? "videos" : "video"}
+              </a>
+            </li>
+          )}
           {calendar.listings.map((l) => (
             <li key={l.url}>
               <a
@@ -228,6 +240,12 @@ export default async function PropertyPage({
             </p>
             <CheckAvailability property={p} blocked={blocked} suggestWeekend={synced} variant="inline" className="mt-5" />
           </section>
+
+          {videos.length > 0 && (
+            <Block title={videos.length > 1 ? "Watch the videos" : "Watch the video"} id="video">
+              <StayVideos videos={videos} stay={p.name} />
+            </Block>
+          )}
 
           <Block title="About this stay">
             <div className="max-w-[68ch] space-y-4 text-[1.0625rem] leading-relaxed text-text-mid">
@@ -606,7 +624,7 @@ export default async function PropertyPage({
 
       <WhatsAppFloat message={wa} source={`property:${p.slug}`} desktopOnly />
 
-      <JsonLd data={[lodgingSchema(p), breadcrumbSchema(trail)]} />
+      <JsonLd data={[lodgingSchema(p), breadcrumbSchema(trail), ...videos.map((v) => videoSchema(p, v))]} />
     </>
   );
 }

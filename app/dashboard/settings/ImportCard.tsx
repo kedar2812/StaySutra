@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button, Card, CardHeader } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { eta, mb } from "@/components/admin/uploads";
-import { CHUNK_BYTES, MAX_BACKUP_BYTES } from "@/lib/backup";
-import { connectionProblem, safe, sendWithProgress } from "@/lib/connection";
+import { MAX_BACKUP_BYTES } from "@/lib/backup";
+import { safe } from "@/lib/connection";
+import { sendInPieces } from "@/lib/pieces";
 import type { Choices, Outcome, Plan } from "@/lib/server/backup/restore";
 import { cn } from "@/lib/utils";
 import * as server from "./backup-actions";
@@ -71,7 +72,7 @@ export function ImportCard({ source, onTaken, ask }: { source: Source | null; on
     if (!begun.ok) return setStage({ at: "choose", problem: begun.error });
     const { id } = begun.data;
     try {
-      await sendInPieces(file, id, abort.signal, (sent, speed, note) => setStage({ at: "uploading", sent, total: file.size, speed, note }));
+      await sendInPieces(`/api/admin/backup/upload?id=${id}`, file, abort.signal, (sent, speed, note) => setStage({ at: "uploading", sent, total: file.size, speed, note }));
     } catch (e) {
       void discardUpload(id);
       return setStage({ at: "choose", problem: abort.signal.aborted ? undefined : (e as Error).message });
@@ -196,45 +197,4 @@ function Done({ outcome: o, onClose }: { outcome: Outcome; onClose: () => void }
       </Button>
     </div>
   );
-}
-
-/**
- * Sends a big file a piece at a time. The server says how much it has, so a
- * dropped connection costs one piece, not the whole upload. Waits longer after
- * each failure, and gives up after about two minutes of nothing getting through.
- */
-async function sendInPieces(file: File, id: string, signal: AbortSignal, report: (sent: number, speed: number, note?: string) => void) {
-  const began = performance.now();
-  let sent = 0;
-  let moved = 0;
-  let failures = 0;
-  while (sent < file.size) {
-    const at = sent;
-    const piece = file.slice(at, at + CHUNK_BYTES);
-    const answer = await sendWithProgress(
-      `/api/admin/backup/upload?id=${id}&offset=${at}`,
-      piece,
-      (n, total) => {
-        const now = (n / total) * piece.size;
-        report(at + now, (moved + now) / Math.max(0.5, (performance.now() - began) / 1000));
-      },
-      signal,
-    ).catch((e: unknown) => {
-      if (signal.aborted) throw e;
-      return null;
-    });
-
-    if (answer && (answer.status === 200 || answer.status === 409) && typeof answer.data.have === "number") {
-      if (answer.status === 200) moved += piece.size;
-      sent = answer.data.have;
-      failures = 0;
-      continue;
-    }
-    if (answer && answer.status < 500) throw new Error(typeof answer.data.error === "string" ? answer.data.error : "The upload was refused. Refresh the page and try again.");
-
-    if (++failures > 7) throw new Error(connectionProblem());
-    report(sent, 0, navigator.onLine ? "The connection dropped. Trying again…" : "You’re offline. This carries on once you’re back.");
-    await new Promise((r) => setTimeout(r, Math.min(30_000, 1000 * 2 ** (failures - 1))));
-    if (signal.aborted) throw new Error("cancelled");
-  }
 }

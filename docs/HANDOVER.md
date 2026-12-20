@@ -293,6 +293,19 @@ site: both accounts need a strong password and two-step verification.
 
 ---
 
+## 6b. Property videos
+
+Properties → a stay → Photos & video. MP4, MOV or WebM, up to 1 GB, 10 minutes
+and 8 per stay. The app converts each one with ffmpeg (in the Docker image) to a
+1080p MP4 with a cover picture, strips its location, and deletes the original.
+One at a time, at low priority; a deploy halfway only restarts that one. The
+code is `lib/server/video.ts`; files are in `uploads/media/videos`.
+
+### Setting a dashboard password from the server
+
+`ssh -t staysutra /opt/staysutra/scripts/set-password.sh` asks for a new
+password for the owner account, or for the email given after it.
+
 ## 7. Backups, and restoring one
 
 A nightly cron writes a `pg_dump` and an uploads tarball to
@@ -314,6 +327,8 @@ are never in the zip. The last three exports and five safety copies stay in
 
 A new database table must be added to `lib/server/backup/tables.ts`; a test
 fails until it is.
+
+Videos are in the zip too, except one still being converted.
 
 ### Restoring the whole server
 

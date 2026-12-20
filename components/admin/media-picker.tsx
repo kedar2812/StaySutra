@@ -28,10 +28,14 @@ export function DropZone({
   onFiles,
   compact = false,
   label = "Drop photos here, or choose them",
+  hint,
+  accept = "image/*,.heic,.heif",
 }: {
   onFiles: (files: FileList) => void;
   compact?: boolean;
   label?: string;
+  hint?: string;
+  accept?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -76,10 +80,10 @@ export function DropZone({
       <span className={cn("flex flex-col", compact ? "items-start text-left" : "items-center")}>
         <span className="text-callout font-semibold text-fg">{over ? "Let go to upload" : label}</span>
         <span className="mt-0.5 text-footnote text-fg-3">
-          {compact ? "JPEG, PNG, WebP or HEIC · 25 MB each" : "JPEG, PNG, WebP or HEIC, up to 25 MB each. Straight from a phone works — photos are turned upright and their location removed."}
+          {hint ?? (compact ? "JPEG, PNG, WebP or HEIC · 25 MB each" : "JPEG, PNG, WebP or HEIC, up to 25 MB each. Straight from a phone works — photos are turned upright and their location removed.")}
         </span>
       </span>
-      <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => {
+      <input ref={input} type="file" accept={accept} multiple hidden onChange={(e) => {
         if (e.target.files?.length) onFiles(e.target.files);
         e.target.value = "";
       }} />

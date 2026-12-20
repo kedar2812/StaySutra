@@ -151,6 +151,17 @@ export interface PropertyView
   ratingCount: number | null;
 }
 
+export interface StayVideo {
+  title: string | null;
+  src: string;
+  poster: string;
+  width: number;
+  height: number;
+  seconds: number;
+  /** ISO date it was added. */
+  added: string;
+}
+
 /** A resolved image: a real Media row, or a demo photograph standing in for one. */
 export interface MediaRef {
   src: string;

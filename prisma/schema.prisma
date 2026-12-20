@@ -123,11 +123,11 @@ model Property {
   extraGuestFee   Int?
   securityDeposit Int?
   /// What the price is: "From", "Weekends", "Weeknights". Defaults to "From".
-  priceLabel     String?
+  priceLabel      String?
   /// The group the price is quoted for, so the page can show the honest per-head figure.
-  priceGroupSize Int?
-  priceNote      String?
-  availability   AvailabilityStatus @default(ON_REQUEST)
+  priceGroupSize  Int?
+  priceNote       String?
+  availability    AvailabilityStatus @default(ON_REQUEST)
 
   // Rider positioning
   isRiderFriendly Boolean @default(false)
@@ -169,6 +169,7 @@ model Property {
   ogImage     Media?      @relation("PropertyOgImage", fields: [ogImageId], references: [id])
 
   images       PropertyImage[]
+  videos       PropertyVideo[]
   amenities    PropertyAmenity[]
   facilities   PropertyFacility[]
   experiences  PropertyExperience[]
@@ -207,6 +208,39 @@ model PropertyImage {
 
   @@unique([propertyId, mediaId])
   @@index([propertyId, sortOrder])
+}
+
+enum VideoStatus {
+  /// Uploaded, waiting for or being turned into its web copy.
+  PROCESSING
+  READY
+  FAILED
+}
+
+/// A video of the stay. See lib/server/video.ts.
+model PropertyVideo {
+  id           String      @id @default(cuid())
+  propertyId   String
+  title        String?
+  originalName String
+  /// The web copy and its cover picture, like Media.storageKey.
+  storageKey   String      @unique
+  posterKey    String
+  status       VideoStatus @default(PROCESSING)
+  error        String?
+  width        Int         @default(0)
+  height       Int         @default(0)
+  seconds      Int         @default(0)
+  sizeBytes    Int         @default(0)
+  sortOrder    Int         @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+  @@index([status, createdAt])
 }
 
 /// Text only in this contract; links to the route directory in the Future Phase.

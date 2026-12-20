@@ -41,6 +41,7 @@ const README = `StaySutra backup
 To restore it: dashboard, Settings, Backups, Import a backup. Choose this zip as it is, without unpacking it.
 
 photos/       every photo in the media library, in its folders
+videos/       every property video and its cover picture
 submissions/  photos and documents sent through "List your property"
 data/         everything else, one record per line
 manifest.json what is inside, used to check nothing was damaged
@@ -61,8 +62,10 @@ export async function createBackup({ kind, by, onProgress }: { kind: "full" | "s
   const names: Names = new Map([["user", await userNames(db)]]);
   const data = new Map<string, Row[]>();
   for (const t of TABLES.filter((t) => !t.log)) data.set(t.name, (await readTable(db, t, names)).map((r) => r.rec));
+  // A video still being converted has no file to go with it yet.
+  data.set("propertyVideo", data.get("propertyVideo")!.filter((v) => v.status === "READY"));
 
-  const files = kind === "full" ? await filesToPack(data.get("media")!) : [];
+  const files = kind === "full" ? await filesToPack(data.get("media")!, data.get("propertyVideo")!) : [];
   const total = files.reduce((n, f) => n + f.bytes, 0);
   await assertRoom(total);
 
@@ -94,7 +97,7 @@ export async function createBackup({ kind, by, onProgress }: { kind: "full" | "s
     const packed: FileEntry[] = [];
     let done = 0;
     for (const f of files) {
-      onProgress?.("Packing photos", done, total);
+      onProgress?.("Packing photos and videos", done, total);
       const hash = createHash("sha256");
       let bytes = 0;
       const meter = new Transform({
@@ -169,19 +172,22 @@ async function* pages(name: string, names: Names): AsyncGenerator<Row> {
   }
 }
 
-async function filesToPack(media: Row[]) {
+async function filesToPack(media: Row[], videos: Row[]) {
   const files: { from: string; path: string; key: string; bytes: number }[] = [];
   const used = new Set<string>();
-  for (const m of media) {
-    const key = String(m.storageKey);
+  const wanted = [
+    ...media.map((m) => ({ key: String(m.storageKey), folder: `photos/${safeName(String(m.folder ?? "Library"))}`, name: m.originalName })),
+    ...videos.flatMap((v) => [v.storageKey, v.posterKey].map((k) => ({ key: String(k), folder: `videos/${safeName(String(v.propertyId ?? "Video"))}`, name: v.title ?? v.originalName }))),
+  ];
+  for (const { key, folder, name } of wanted) {
     const from = photoPath(key);
     const bytes = await fileSize(from);
     if (!from || bytes === null) {
-      console.warn("[backup] photo missing from disk, left out", { key });
+      console.warn("[backup] file missing from disk, left out", { key });
       continue;
     }
     const ext = key.split(".").pop()!;
-    const base = `photos/${safeName(String(m.folder ?? "Library"))}/${safeName(String(m.originalName ?? "Photo").replace(/\.\w+$/, ""))}`;
+    const base = `${folder}/${safeName(String(name ?? "Photo").replace(/\.\w+$/, ""))}`;
     let path = `${base}.${ext}`;
     for (let n = 2; used.has(path.toLowerCase()); n++) path = `${base} (${n}).${ext}`;
     used.add(path.toLowerCase());

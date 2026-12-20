@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { canonical, brand, SITE_URL } from "./site";
 import type { SiteCopy } from "./content";
-import type { Destination, PropertyView, Story } from "./types";
+import type { Destination, PropertyView, StayVideo, Story } from "./types";
 
 /**
  * Metadata templates per page type. Phase 2 layers per-page overrides from the
@@ -121,6 +121,19 @@ export function lodgingSchema(p: PropertyView): Json {
   }
 
   return schema;
+}
+
+export function videoSchema(p: PropertyView, v: StayVideo): Json {
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoObject",
+    name: v.title || `${p.name}, ${p.city}`,
+    description: p.tagline || p.name,
+    thumbnailUrl: canonical(v.poster),
+    contentUrl: canonical(v.src),
+    uploadDate: v.added,
+    duration: `PT${v.seconds}S`,
+  };
 }
 
 export function destinationSchema(d: Destination): Json {
