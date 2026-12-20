@@ -11,6 +11,9 @@ set -Eeuo pipefail
 cd "$(dirname "$0")"
 
 APP=app
+# Compose names it <project>-<service>. Spelled out because `docker compose
+# config --images app` also lists Postgres, in no fixed order.
+APP_IMAGE=staysutra-app
 HEALTH_URL="http://127.0.0.1:3000/api/health"
 HEALTH_TRIES=20
 PREVIOUS_IMAGE=""
@@ -22,7 +25,7 @@ rollback() {
   fail "Deploy failed."
   if [[ -n "$PREVIOUS_IMAGE" ]]; then
     log "Rolling back to $PREVIOUS_IMAGE"
-    docker tag "$PREVIOUS_IMAGE" "$(docker compose config --images "$APP" | head -1)"
+    docker tag "$PREVIOUS_IMAGE" "$APP_IMAGE"
     docker compose up -d "$APP"
     if wait_for_health; then
       fail "Rolled back. The site is up on the previous build. Investigate before retrying."
@@ -63,6 +66,7 @@ if [[ -n "$CURRENT_ID" ]]; then
 fi
 
 log "Pulling"
+BEFORE="$(git rev-parse HEAD)"
 git pull --ff-only
 
 log "Building"
@@ -87,10 +91,21 @@ fi
 
 trap - ERR
 
+# The Caddyfile is mounted as a single file, so a pull that changes it leaves
+# the running container on the old copy until it is recreated.
+if ! git diff --quiet "$BEFORE" HEAD -- Caddyfile; then
+  log "Caddyfile changed, checking and reloading Caddy"
+  docker compose run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
+    && docker compose up -d --no-deps --force-recreate caddy \
+    || fail "The new Caddyfile is not valid. Caddy is still running the old one."
+fi
+
 log "Cleaning up old rollback tags (keeping the last 3)"
 docker images --format '{{.Repository}}:{{.Tag}}' \
   | grep '^staysutra-app:rollback-' \
   | sort -r | tail -n +4 \
   | xargs -r docker rmi 2>/dev/null || true
+docker image prune -f >/dev/null || true
+docker builder prune -f --filter until=168h >/dev/null || true
 
 printf '\n\033[32m✓ Deployed. %s\033[0m\n\n' "$(git rev-parse --short HEAD)"

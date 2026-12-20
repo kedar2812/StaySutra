@@ -164,16 +164,16 @@ intended behaviour and is how you evict a compromised session.
 
 ```bash
 # As root, immediately after provisioning
-adduser deploy && usermod -aG sudo deploy
+adduser --disabled-password --gecos "" deploy
 rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy
 
-# Harden SSH: PasswordAuthentication no, PermitRootLogin no
-sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
-sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
-systemctl restart ssh
+# SSH by key only, for root too. 00- so it wins over the cloud-init drop-in.
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
+  > /etc/ssh/sshd_config.d/00-staysutra.conf
+sshd -t && systemctl reload ssh
 
 ufw default deny incoming && ufw default allow outgoing
-ufw allow 22 && ufw allow 80 && ufw allow 443 && ufw enable
+ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443 && ufw enable
 
 apt update && apt install -y fail2ban unattended-upgrades
 dpkg-reconfigure --priority=low unattended-upgrades
@@ -181,7 +181,10 @@ dpkg-reconfigure --priority=low unattended-upgrades
 curl -fsSL https://get.docker.com | sh
 usermod -aG docker deploy
 
-mkdir -p /var/staysutra/{uploads,backups} && chown -R deploy:deploy /var/staysutra
+install -d -o deploy -g deploy /opt/staysutra /var/staysutra /var/staysutra/backups
+# The app container writes uploads as uid 1001 (nextjs in the Dockerfile)
+install -d -o 1001 -g 1001 /var/staysutra/uploads
+install -m 644 -o deploy -g deploy /dev/null /var/log/staysutra-backup.log
 ```
 
 Then, as `deploy`:
@@ -215,11 +218,16 @@ Airbnb (docs/CALENDAR-SYNC.md). Invite the rest of the team from **Team**.
 which does nothing unless `origin/main` has moved, and otherwise runs
 `deploy.sh`. Follow it with `journalctl -u staysutra-autodeploy -f`.
 
-To deploy by hand instead:
+To deploy by hand instead, over SSH (key only; the server is `191.215.58.46`,
+user `deploy`, or `root` for system changes):
 
 ```bash
+ssh deploy@191.215.58.46
 cd /opt/staysutra && ./deploy.sh
 ```
+
+There is no FTP. Copy files with `scp` or `rsync` over the same SSH key. Never
+edit tracked files on the server: `deploy.sh` refuses to run on a dirty tree.
 
 `deploy.sh` pulls, builds, runs `prisma migrate deploy`, restarts, waits for
 `/api/health`, and **rolls back to the previous image if the health check
