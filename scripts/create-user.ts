@@ -11,7 +11,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
 
 const [emailArg, name = "Owner", roleArg = "OWNER"] = process.argv.slice(2);
-const email = emailArg?.trim().toLowerCase();
+const email = emailArg?.trim().toLowerCase() ?? "";
 const role = roleArg.toUpperCase() as Role;
 
 if (!email || !["OWNER", "MANAGER", "EDITOR"].includes(role)) {
