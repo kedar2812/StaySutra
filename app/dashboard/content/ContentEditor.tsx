@@ -9,7 +9,12 @@ import { useToast } from "@/components/admin/toast";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { getAt, setAt, type FieldDef, type SectionDef } from "@/lib/cms/sections";
 import { cn } from "@/lib/utils";
-import { resetSection, saveSection, saveSlot } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const resetSection = safe(server.resetSection);
+const saveSection = safe(server.saveSection);
+const saveSlot = safe(server.saveSlot);
 
 type Slot = { key: string; label: string; page: string; ratio: string; media: { id: string; src: string; alt: string } | null };
 
@@ -234,7 +239,7 @@ function PhotoSlots({ slots }: { slots: Slot[] }) {
     toast({
       title: `${slot.label} updated`,
       undo: async () => {
-        await saveSlot(slot.key, res.data.previous);
+        if (!(await saveSlot(slot.key, res.data.previous)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
         router.refresh();
       },
     });

@@ -9,7 +9,8 @@
 		timeouts {
 			read_header 10s
 			read_body 5m
-			write 10m
+			# Long enough to download a backup over a slow connection.
+			write 1h
 			idle 2m
 		}
 		max_header_size 32KB
@@ -180,7 +181,11 @@ Disallow: /
 		request_body /api/admin/media {
 			max_size 30MB
 		}
-		@other not path /api/admin/media
+		# One piece of a backup being imported; see lib/backup.ts.
+		request_body /api/admin/backup/upload {
+			max_size 9MB
+		}
+		@other not path /api/admin/media /api/admin/backup/upload
 		request_body @other {
 			max_size 2MB
 		}

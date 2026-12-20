@@ -7,7 +7,11 @@ import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { MediaPicker, type Picked } from "@/components/admin/media-picker";
-import { archiveDestination, saveDestination } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const archiveDestination = safe(server.archiveDestination);
+const saveDestination = safe(server.saveDestination);
 
 type Photo = Picked | null;
 export interface Dest {
@@ -182,7 +186,7 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
               toast({
                 title: `${dest.name} removed`,
                 undo: async () => {
-                  await archiveDestination(dest.id, true);
+                  if (!(await archiveDestination(dest.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               });

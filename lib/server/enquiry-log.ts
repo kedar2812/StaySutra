@@ -13,12 +13,12 @@ import { env } from "@/lib/utils";
  * DPR §6.1 step 6, §12
  */
 
-const LOG_PATH = env(
+export const ENQUIRY_LOG = env(
   process.env.ENQUIRY_LOG_PATH,
   join(process.cwd(), ".data", "enquiries.jsonl"),
 );
 
 export async function appendEnquiry(record: Record<string, unknown>): Promise<void> {
-  await mkdir(dirname(LOG_PATH), { recursive: true });
-  await appendFile(LOG_PATH, `${JSON.stringify({ ...record, at: new Date().toISOString() })}\n`, "utf8");
+  await mkdir(dirname(ENQUIRY_LOG), { recursive: true });
+  await appendFile(ENQUIRY_LOG, `${JSON.stringify({ ...record, at: new Date().toISOString() })}\n`, "utf8");
 }

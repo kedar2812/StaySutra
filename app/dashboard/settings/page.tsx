@@ -1,6 +1,8 @@
 import { can, currentSessionId, requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
+import { listBackups } from "@/lib/server/backup/store";
+import { settingsHub } from "./hub-data";
 import { SettingsScreen } from "./SettingsScreen";
 
 /** Formatted here, in Indian time, so the server and the browser agree on the day. */
@@ -10,7 +12,8 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const me = await requireUser();
-  const [sessions, here, { site }] = await Promise.all([
+  const owner = can(me.role, "backup.manage");
+  const [sessions, here, { site }, backups, media] = await Promise.all([
     db.session.findMany({
       where: { userId: me.id, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -18,15 +21,21 @@ export default async function SettingsPage() {
     }),
     currentSessionId(),
     getContent(),
+    owner ? listBackups() : [],
+    db.media.aggregate({ _count: true, _sum: { sizeBytes: true } }),
   ]);
   const s = site.settings;
+  const emailOn = Boolean(process.env.RESEND_API_KEY?.trim());
+  const last = backups.find((b) => b.kind === "full");
 
   return (
     <SettingsScreen
       user={{ name: me.name, email: me.email }}
       // The id is the stored hash of a live session; the browser has no use for it.
       devices={sessions.map((d) => ({ name: deviceName(d.userAgent), since: day.format(d.createdAt), here: d.id === here }))}
-      emailOn={Boolean(process.env.RESEND_API_KEY?.trim())}
+      emailOn={emailOn}
+      hub={await settingsHub(me, { devices: sessions.length, emailOn, lastBackup: last ? day.format(new Date(last.at)) : null, phone: s.phone })}
+      backup={owner ? { files: backups, photos: media._count, photoBytes: media._sum.sizeBytes ?? 0 } : null}
       business={
         can(me.role, "content.edit")
           ? {

@@ -48,6 +48,8 @@ export interface UploadTask {
   /** Bytes per second, smoothed. */
   speed: number;
   error?: string;
+  /** It failed on the way, not at the server, so it is worth sending again. */
+  dropped?: boolean;
   result?: UploadResult;
   finishedAt?: number;
 }
@@ -169,7 +171,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     if (task.folder) form.append("folder", task.folder);
 
     samples.current.set(task.id, [{ t: performance.now(), loaded: 0 }]);
-    patch(task.id, { status: "uploading", loaded: 0, speed: 0, error: undefined });
+    patch(task.id, { status: "uploading", loaded: 0, speed: 0, error: undefined, dropped: false });
 
     xhr.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
@@ -193,7 +195,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     };
     xhr.onerror = () => {
       xhrs.current.delete(task.id);
-      patch(task.id, { status: "error", error: "The connection dropped." });
+      patch(task.id, { status: "error", dropped: true, error: navigator.onLine ? "The connection dropped. Try again." : "You’re offline. This will carry on once you’re back." });
     };
     xhr.onabort = () => {
       xhrs.current.delete(task.id);
@@ -223,6 +225,13 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     setTasks((all) =>
       all.map((t) => (t.id === id && t.status === "error" && isImage(t.file) && t.size <= MAX_BYTES ? { ...t, status: "queued", loaded: 0, speed: 0, error: undefined } : t)),
     );
+  }, []);
+
+  // Back online: send again whatever the dropped connection cut short.
+  useEffect(() => {
+    const again = () => setTasks((all) => all.map((t) => (t.dropped && t.status === "error" ? { ...t, status: "queued", loaded: 0, speed: 0, error: undefined, dropped: false } : t)));
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
   }, []);
 
   const clearFinished = useCallback(() => {

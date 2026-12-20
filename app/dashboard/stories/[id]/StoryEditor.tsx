@@ -10,7 +10,12 @@ import { MediaPicker, type Picked } from "@/components/admin/media-picker";
 import { Prose } from "@/components/site/Prose";
 import { parseProse } from "@/lib/prose";
 import { cn } from "@/lib/utils";
-import { deleteStory, saveStory, setStoryStatus } from "../actions";
+import { safe } from "@/lib/connection";
+import * as server from "../actions";
+
+const deleteStory = safe(server.deleteStory);
+const saveStory = safe(server.saveStory);
+const setStoryStatus = safe(server.setStoryStatus);
 
 interface Draft {
   id: string;
@@ -175,7 +180,7 @@ export function StoryEditor({ initial, status: initialStatus, categories, destin
                     toast({
                       title: "Story deleted",
                       undo: async () => {
-                        await deleteStory(d.id, true);
+                        if (!(await deleteStory(d.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                         router.refresh();
                       },
                     });

@@ -9,8 +9,13 @@ import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { nightsBetween, shortDay } from "@/lib/calendar/dates";
 import { cn } from "@/lib/utils";
-import { addNote, archiveEnquiry, setEnquiryStatus } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
 import { InviteForm } from "../reviews/ReviewBoard";
+
+const addNote = safe(server.addNote);
+const archiveEnquiry = safe(server.archiveEnquiry);
+const setEnquiryStatus = safe(server.setEnquiryStatus);
 
 type Status = "NEW" | "CONTACTED" | "CONVERTED" | "CLOSED_LOST";
 
@@ -251,7 +256,7 @@ function StatusActions({ enquiry: e }: { enquiry: InboxEnquiry }) {
         undo:
           status === "CLOSED_LOST"
             ? async () => {
-                await setEnquiryStatus(e.id, "CONTACTED");
+                if (!(await setEnquiryStatus(e.id, "CONTACTED")).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                 router.refresh();
               }
             : undefined,
@@ -408,7 +413,7 @@ function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onAr
               toast({
                 title: "Enquiry archived",
                 undo: async () => {
-                  await archiveEnquiry(e.id, true);
+                  if (!(await archiveEnquiry(e.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               });

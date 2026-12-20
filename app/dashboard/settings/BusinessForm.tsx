@@ -6,7 +6,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { Button, Card, CardHeader, Field, Input, SaveButton, Switch, Textarea } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
-import { saveSettings } from "../content/actions";
+import { safe } from "@/lib/connection";
+import * as server from "../content/actions";
+
+const saveSettings = safe(server.saveSettings);
 
 export type BusinessSettings = {
   whatsappNumber: string;

@@ -1,39 +1,73 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, SaveButton, Segmented } from "@/components/admin/ui";
-import { AdminIcon } from "@/components/admin/icons";
+import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { ThemeSwitch } from "@/components/admin/shell";
 import { useToast } from "@/components/admin/toast";
 import { MIN_PASSWORD } from "@/lib/password";
-import { changePassword, saveName, signOutOthers } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+import { BackupPanel, type BackupInfo } from "./BackupPanel";
 import { BusinessForm, type BusinessSettings } from "./BusinessForm";
+import { Hub, type HubSection } from "./Hub";
+
+const changePassword = safe(server.changePassword);
+const saveName = safe(server.saveName);
+const signOutOthers = safe(server.signOutOthers);
 
 type Device = { name: string; since: string; here: boolean };
 
-/** Your own account first; the business details beside it, for those who may change them. */
-export function SettingsScreen({ user, devices, business, emailOn }: { user: { name: string; email: string }; devices: Device[]; business: BusinessSettings | null; emailOn: boolean }) {
-  const [tab, setTab] = useState<"account" | "business">("account");
+type Tab = "overview" | "account" | "business" | "backups";
+
+/** The dashboard's control room: an overview of everything, then the settings that live here. */
+export function SettingsScreen({
+  user,
+  devices,
+  hub,
+  business,
+  emailOn,
+  backup,
+}: {
+  user: { name: string; email: string };
+  devices: Device[];
+  hub: HubSection[];
+  business: BusinessSettings | null;
+  emailOn: boolean;
+  backup: BackupInfo | null;
+}) {
+  const tabs: { value: Tab; label: string; icon: AdminIconName }[] = [
+    { value: "overview", label: "Overview", icon: "grid" },
+    { value: "account", label: "Your account", icon: "user" },
+  ];
+  if (business) tabs.push({ value: "business", label: "Business details", icon: "phone" });
+  if (backup) tabs.push({ value: "backups", label: "Backups", icon: "cloud" });
+
+  // In the address, so a section can be linked to, and Back returns to the overview.
+  const asked = useSearchParams().get("tab");
+  const tab = tabs.find((t) => t.value === asked)?.value ?? "overview";
+
   return (
     <>
-      <PageHeader title="Settings" description="Your account and password, and how guests reach you." />
-      {business && (
-        <Segmented
-          id="settings-tabs"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "account", label: "Your account", icon: "user" },
-            { value: "business", label: "Business details", icon: "phone" },
-          ]}
-          className="mb-6"
-        />
-      )}
+      <PageHeader title="Settings" description="Everything you can change, and how it stands right now." />
+      <Segmented
+        id="settings-tabs"
+        value={tab}
+        onChange={(t) => window.history.pushState(null, "", t === "overview" ? "/dashboard/settings" : `/dashboard/settings?tab=${t}`)}
+        options={tabs}
+        className="mb-6"
+      />
+      {tab === "overview" && <Hub sections={hub} />}
       <div className="max-w-[52rem]">
-        {business && tab === "business" ? (
-          <BusinessForm initial={business} emailOn={emailOn} />
-        ) : (
+        {tab === "business" && business && <BusinessForm initial={business} emailOn={emailOn} />}
+        {/* Kept in place while hidden, so an import carries on if you look at another tab. */}
+        {backup && (
+          <div hidden={tab !== "backups"}>
+            <BackupPanel info={backup} />
+          </div>
+        )}
+        {tab === "account" && (
           <div className="space-y-4">
             <NameCard user={user} />
             <PasswordCard email={user.email} />

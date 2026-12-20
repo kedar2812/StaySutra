@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
+import { ConnectionNotice } from "@/components/site/ConnectionNotice";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
 import { Icon } from "@/components/primitives/Icon";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
@@ -31,6 +32,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main">{children}</main>
       <Footer />
       <WhatsAppFloat message={waMessage.general()} source="global" scope="global" />
+      <ConnectionNotice />
       {/* Film grain sits above everything and receives no pointer events. */}
       <div className="grain-fixed" aria-hidden />
       <JsonLd data={[organizationSchema(site.settings), websiteSchema()]} />

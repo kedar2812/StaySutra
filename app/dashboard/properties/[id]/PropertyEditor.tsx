@@ -25,7 +25,13 @@ import { ConfirmDialog } from "@/components/admin/sheet";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { nightRates, priceExtras } from "@/lib/pricing";
 import { cn, inr } from "@/lib/utils";
-import { archiveProperty, checkSlug, duplicateProperty, saveProperty, setPropertyStatus, type PropertyInput } from "../actions";
+import { connectionProblem, safe } from "@/lib/connection";
+import * as server from "../actions";
+import { checkSlug, duplicateProperty, type PropertyInput } from "../actions";
+
+const archiveProperty = safe(server.archiveProperty);
+const saveProperty = safe(server.saveProperty);
+const setPropertyStatus = safe(server.setPropertyStatus);
 
 type Img = { mediaId: string; alt: string; src: string };
 type Draft = Omit<PropertyInput, "images"> & { images: Img[] };
@@ -208,7 +214,7 @@ export function PropertyEditor({
             <Menu
               items={[
                 ...(status === "PUBLISHED" ? [{ label: "View on the website", icon: "external" as const, href: `/stays/${initial.slug}`, external: true }] : []),
-                { label: "Duplicate", icon: "copy", onSelect: () => duplicateProperty(draft.id) },
+                { label: "Duplicate", icon: "copy", onSelect: () => void duplicateProperty(draft.id).catch((e) => !String(e?.digest).startsWith("NEXT_") && toast({ kind: "error", title: "Could not duplicate it", body: connectionProblem(e) })) },
                 ...(canPublish && status === "PUBLISHED" ? [{ label: "Take offline", icon: "eyeOff" as const, onSelect: () => changeStatus("UNPUBLISHED") }] : []),
                 ...(canDelete ? ["separator" as const, { label: "Archive", icon: "trash" as const, destructive: true, onSelect: () => setArchiving(true) }] : []),
               ]}
@@ -504,7 +510,7 @@ export function PropertyEditor({
           toast({
             title: "Archived",
             undo: async () => {
-              await archiveProperty(draft.id, true);
+              if (!(await archiveProperty(draft.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
               router.push(`/dashboard/properties/${draft.id}`);
             },
           });

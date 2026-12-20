@@ -9,7 +9,13 @@ import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { CopyField } from "../calendar/CalendarBoard";
 import { cn } from "@/lib/utils";
-import { inviteUser, resetLink, signOutEverywhere, updateUser } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const inviteUser = safe(server.inviteUser);
+const resetLink = safe(server.resetLink);
+const signOutEverywhere = safe(server.signOutEverywhere);
+const updateUser = safe(server.updateUser);
 
 type Role = "OWNER" | "MANAGER" | "EDITOR";
 interface Member {

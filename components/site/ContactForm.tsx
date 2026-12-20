@@ -1,5 +1,6 @@
 "use client";
 
+import { connectionProblem } from "@/lib/connection";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,7 +13,7 @@ import { track } from "@/lib/analytics";
 
 export function ContactForm() {
   const [ref, setRef] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const [startedAt] = useState(() => Date.now());
 
   const {
@@ -26,7 +27,7 @@ export function ContactForm() {
   });
 
   const onSubmit = handleSubmit(async (values) => {
-    setFailed(false);
+    setFailed(null);
     try {
       const res = await fetch("/api/enquiry", {
         method: "POST",
@@ -42,12 +43,19 @@ export function ContactForm() {
           pageUrl: window.location.href,
         }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        setFailed(
+          res.status === 429
+            ? "You have sent several messages already. Give it an hour, or reach us on WhatsApp now."
+            : "Our server could not save that. Try again in a minute, or message us on WhatsApp.",
+        );
+        return;
+      }
       const data = (await res.json()) as { refCode: string };
       setRef(data.refCode);
       track("enquiry_submit", { source: "CONTACT" });
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(connectionProblem(e));
     }
   });
 
@@ -133,8 +141,7 @@ export function ContactForm() {
 
       {failed && (
         <p role="alert" className="text-[0.8125rem] text-[color:var(--color-err)]">
-          That did not go through. Try again, or message us on WhatsApp — we will see
-          it either way.
+          {failed}
         </p>
       )}
 

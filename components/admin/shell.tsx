@@ -1,5 +1,6 @@
 "use client";
 
+import { ConnectionNotice } from "./connection";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -191,6 +192,7 @@ function Frame({
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={palette} />
       <UploadTray />
+      <ConnectionNotice />
       <div id="dash-portal" />
     </div>
   );

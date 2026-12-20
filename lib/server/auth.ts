@@ -6,6 +6,7 @@ import { hash, verify } from "@node-rs/argon2";
 import type { Role } from "@prisma/client";
 import { db } from "./db";
 import { SITE_URL } from "@/lib/site";
+import { rateLimit } from "./rate-limit";
 
 /**
  * Dashboard sessions.
@@ -131,12 +132,13 @@ export type Capability =
   | "content.edit"
   | "media.edit"
   | "analytics.view"
-  | "users.manage";
+  | "users.manage"
+  | "backup.manage";
 
 const MATRIX: Record<Role, Capability[]> = {
   OWNER: [
     "property.edit", "property.publish", "property.delete", "calendar.edit", "enquiry.manage",
-    "submission.manage", "story.edit", "taxonomy.edit", "content.edit", "media.edit", "analytics.view", "users.manage",
+    "submission.manage", "story.edit", "taxonomy.edit", "content.edit", "media.edit", "analytics.view", "users.manage", "backup.manage",
   ],
   MANAGER: [
     "property.edit", "property.publish", "property.delete", "calendar.edit", "enquiry.manage",
@@ -147,6 +149,18 @@ const MATRIX: Record<Role, Capability[]> = {
 
 export function can(role: Role, capability: Capability) {
   return MATRIX[role].includes(capability);
+}
+
+/**
+ * Asks for the password again before something that cannot be undone or that
+ * takes guests' details out of the building. Returns what to tell the person,
+ * or null when it is right. Limited, so an unlocked laptop is no place to guess.
+ */
+export async function passwordRefusal(me: SessionUser, password: string): Promise<string | null> {
+  if (!password || password.length > 200) return "Enter your current password.";
+  if (!rateLimit(`confirm:${me.id}`, 8, 15 * 60_000)) return "Too many attempts. Wait a few minutes and try again.";
+  const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
+  return (await verifyPassword(passwordHash, password)) ? null : "Your current password isn’t right.";
 }
 
 /** For pages: the user, or a redirect to sign in. */

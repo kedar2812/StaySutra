@@ -13,7 +13,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:dev": "node scripts/dev-db.mjs",
-    "test": "node --import tsx --test lib/calendar/calendar.test.ts lib/server/security.test.ts lib/server/enquiries.test.ts",
+    "test": "node --import tsx --test lib/calendar/calendar.test.ts lib/server/security.test.ts lib/server/enquiries.test.ts lib/server/backup.test.ts",
     "calendar:sync": "tsx scripts/calendar-sync.ts",
     "user:create": "tsx scripts/create-user.ts",
     "postinstall": "prisma generate"
@@ -42,6 +42,8 @@
     "react-hook-form": "^7.63.0",
     "sharp": "^0.35.5",
     "tailwind-merge": "^3.3.1",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -53,6 +55,8 @@
     "@types/node": "^22.18.1",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "embedded-postgres": "^18.4.0-beta.17",
     "eslint": "^9.35.0",
     "eslint-config-next": "^15.5.31",

@@ -13,7 +13,14 @@ import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { cn } from "@/lib/utils";
-import { addStudioPhotos, removeStudioPhoto, reorderStudio, restoreStudioPhoto, updateStudioPhoto } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const addStudioPhotos = safe(server.addStudioPhotos);
+const removeStudioPhoto = safe(server.removeStudioPhoto);
+const reorderStudio = safe(server.reorderStudio);
+const restoreStudioPhoto = safe(server.restoreStudioPhoto);
+const updateStudioPhoto = safe(server.updateStudioPhoto);
 
 export interface StudioRow {
   id: string;
@@ -163,7 +170,7 @@ export function StudioBoard({ initial }: { initial: StudioRow[] }) {
                 title: "Taken off the Studio",
                 body: "It is still in the media library.",
                 undo: async () => {
-                  await restoreStudioPhoto(res.data);
+                  if (!(await restoreStudioPhoto(res.data)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               });

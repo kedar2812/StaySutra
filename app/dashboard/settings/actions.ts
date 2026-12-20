@@ -1,10 +1,9 @@
 "use server";
 
 import { z } from "zod";
-import { authorize, currentSessionId, hashPassword, logActivity, verifyPassword } from "@/lib/server/auth";
+import { authorize, currentSessionId, hashPassword, logActivity, passwordRefusal } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { run, UserError } from "@/lib/server/action";
-import { rateLimit } from "@/lib/server/rate-limit";
 import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 
 /** Your own account. Every action here works on the signed-in person only. */
@@ -26,10 +25,8 @@ export async function changePassword(input: { current: string; next: string }) {
         next: z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters`).max(200),
       })
       .parse(input);
-    // Someone at an unlocked laptop must not get to guess the current one.
-    if (!rateLimit(`changepw:${me.id}`, 8, 15 * 60_000)) throw new UserError("Too many attempts. Wait a few minutes and try again.");
-    const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: me.id }, select: { passwordHash: true } });
-    if (!(await verifyPassword(passwordHash, v.current))) throw new UserError("Your current password isn’t right.");
+    const refusal = await passwordRefusal(me, v.current);
+    if (refusal) throw new UserError(refusal);
     if (v.next === v.current) throw new UserError("That is the password you already have.");
     const problem = passwordProblem(v.next, [me.email, me.name]);
     if (problem) throw new UserError(problem);

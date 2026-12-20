@@ -64,7 +64,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ...(can(user.role, "property.edit") ? [{ label: "New property", href: "/dashboard/properties?new=1", icon: "plus" as const, group: "Create" }] : []),
     ...(can(user.role, "calendar.edit") ? [{ label: "Block dates", href: "/dashboard/calendar", icon: "calendar" as const, group: "Create" }] : []),
     ...(can(user.role, "media.edit") ? [{ label: "Upload photos", href: "/dashboard/media", icon: "imagePlus" as const, group: "Create" }] : []),
-    { label: "Change password", href: "/dashboard/settings", icon: "lock", group: "Account" },
+    { label: "Change password", href: "/dashboard/settings?tab=account", icon: "lock", group: "Account" },
+    ...(can(user.role, "backup.manage") ? [{ label: "Export or import a backup", href: "/dashboard/settings?tab=backups", icon: "cloud" as const, group: "Account" }] : []),
     ...properties.map((p) => ({ label: p.name, hint: p.city, href: `/dashboard/properties/${p.id}`, icon: "properties" as const, group: "Properties" })),
     ...recent.map((e) => ({ label: e.name, hint: `${e.refCode} · ${e.phone}`, href: `/dashboard/enquiries?open=${e.id}`, icon: "inbox" as const, group: "Enquiries" })),
   ];

@@ -11,6 +11,7 @@ import { ownerStep1, ownerStep2, ownerStep4 } from "@/lib/validation";
 import { spring } from "@/lib/motion";
 import { track } from "@/lib/analytics";
 import { whatsappLink, waMessage } from "@/lib/site";
+import { connectionProblem, sendWithProgress } from "@/lib/connection";
 import { cn } from "@/lib/utils";
 
 const DRAFT_KEY = "staysutra:owner-draft";
@@ -91,6 +92,13 @@ export interface OwnerFormTaxonomy {
 
 const Taxonomy = createContext<OwnerFormTaxonomy>({ categories: [], amenities: [], facilities: [] });
 
+/** Why the server turned a submission down, in words the sender can act on. */
+const REFUSED: Record<number, string> = {
+  413: "Those files are too large together. Remove a few photos and try again.",
+  422: "One of those files could not be read. Remove it, or save it again as a JPG, PNG or PDF, and try again.",
+  429: "That is a lot of submissions in a short time. Wait an hour, or send it to us on WhatsApp.",
+};
+
 export function OwnerForm({ taxonomy }: { taxonomy: OwnerFormTaxonomy }) {
   return (
     <Taxonomy.Provider value={taxonomy}>
@@ -106,6 +114,8 @@ function OwnerFormSteps() {
   const [files, setFiles] = useState<Picked[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  /** Share of the upload that has gone, 0 to 1, while it is going. */
+  const [sent, setSent] = useState<number | null>(null);
   const [ref, setRef] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [startedAt] = useState(() => Date.now());
@@ -265,9 +275,12 @@ function OwnerFormSteps() {
         body.append(f.kind === "PHOTO" ? "photos" : "documents", f.file, f.file.name);
       }
 
-      const res = await fetch("/api/owner-submission", { method: "POST", body });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { refCode: string };
+      const res = await sendWithProgress("/api/owner-submission", body, (done, total) => setSent(done / total));
+      if (res.status !== 200) {
+        setErrors({ files: REFUSED[res.status] ?? "Our server could not save this. Your details are kept on this page, so try again in a minute." });
+        return;
+      }
+      const data = res.data as { refCode: string };
 
       try {
         window.localStorage.removeItem(DRAFT_KEY);
@@ -276,10 +289,11 @@ function OwnerFormSteps() {
       }
       track("owner_submission_complete");
       setRef(data.refCode);
-    } catch {
-      setErrors({ files: "The upload did not complete. Your details are saved — try again." });
+    } catch (e) {
+      setErrors({ files: `${connectionProblem(e)} Your details are kept on this page.` });
     } finally {
       setBusy(false);
+      setSent(null);
     }
   };
 
@@ -395,10 +409,25 @@ function OwnerFormSteps() {
           </Button>
         ) : (
           <Button onClick={submit} size="lg" disabled={busy} icon="arrowRight" className="ml-auto">
-            {busy ? "Submitting…" : "Submit property"}
+            {sent === null ? (busy ? "Submitting…" : "Submit property") : sent < 1 ? `Uploading ${Math.round(sent * 100)}%` : "Checking your files…"}
           </Button>
         )}
       </div>
+      {sent !== null && (
+        <div className="mt-5">
+          <div
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(sent * 100)}
+            className="h-1.5 overflow-hidden rounded-pill bg-ink-700"
+          >
+            <div className="h-full rounded-pill bg-gold-500 transition-[width] duration-300" style={{ width: `${Math.max(2, sent * 100)}%` }} />
+          </div>
+          <p className="t-caption mt-2">Keep this page open until it finishes.</p>
+        </div>
+      )}
     </div>
   );
 }

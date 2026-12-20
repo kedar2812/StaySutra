@@ -303,7 +303,19 @@ client's Google Drive.
 0 3 * * * /opt/staysutra/scripts/backup.sh >> /var/log/staysutra-backup.log 2>&1
 ```
 
-### Restoring
+### From the dashboard
+
+Settings → Backups (owners only, password asked each time) exports one zip with
+every record and photo, and imports one back. An import never deletes: it adds
+what is missing and asks what to do with anything that is already here but
+different. It saves a safety copy of the records first. Accounts and passwords
+are never in the zip. The last three exports and five safety copies stay in
+`/var/staysutra/uploads/private/backups`, which the nightly backup leaves out.
+
+A new database table must be added to `lib/server/backup/tables.ts`; a test
+fails until it is.
+
+### Restoring the whole server
 
 ```bash
 cd /opt/staysutra

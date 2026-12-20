@@ -10,7 +10,15 @@ import { useToast } from "@/components/admin/toast";
 import { CHANNELS, SOURCE_COLOR, type ChannelKey } from "@/lib/calendar/channels";
 import { addDays, nightsBetween, shortDay } from "@/lib/calendar/dates";
 import { cn } from "@/lib/utils";
-import { addBlock, deleteFeed, removeBlock, rotateExportLink, saveFeed, syncNow } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const addBlock = safe(server.addBlock);
+const deleteFeed = safe(server.deleteFeed);
+const removeBlock = safe(server.removeBlock);
+const rotateExportLink = safe(server.rotateExportLink);
+const saveFeed = safe(server.saveFeed);
+const syncNow = safe(server.syncNow);
 
 export interface BoardBlock {
   id: string;
@@ -133,7 +141,7 @@ export function CalendarBoard({
         title: `Blocked ${selNights} ${selNights === 1 ? "night" : "nights"}`,
         body: res.data.overlaps ? "Some of those nights were already booked elsewhere." : "Every connected platform picks this up on its next check.",
         undo: async () => {
-          await removeBlock(res.data.id);
+          if (!(await removeBlock(res.data.id)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
           router.refresh();
         },
       });
@@ -585,7 +593,7 @@ function BlockSheet({
               toast({
                 title: "Nights reopened",
                 undo: async () => {
-                  await addBlock(res.data);
+                  if (!(await addBlock(res.data)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               });

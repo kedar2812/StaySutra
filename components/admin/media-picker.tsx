@@ -6,6 +6,7 @@ import { Sheet } from "./sheet";
 import { Button, FadeImage, Input, ProgressRing, Skeleton } from "./ui";
 import { AdminIcon } from "./icons";
 import { useUploader, mb, eta, type UploadTask, type UploadResult } from "./uploads";
+import { connectionProblem } from "@/lib/connection";
 import { cn } from "@/lib/utils";
 import { listMedia, type MediaItem } from "@/app/dashboard/media/actions";
 
@@ -184,13 +185,16 @@ export function MediaPicker({
   const [items, setItems] = useState<MediaItem[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [q, setQ] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open) return;
     setSelected([]);
     setQ("");
-    listMedia().then(setItems);
-  }, [open]);
+    setProblem(null);
+    listMedia().then(setItems, (e) => setProblem(connectionProblem(e)));
+  }, [open, attempt]);
 
   const onUploaded = useCallback(
     (item: UploadResult) => {
@@ -246,9 +250,19 @@ export function MediaPicker({
       <div className="mt-4">
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by description or file name" leading={<AdminIcon name="search" size={15} />} />
       </div>
+      {problem && (
+        <div role="alert" className="mt-4 flex items-center gap-3 rounded-[14px] bg-neg/10 px-4 py-3 text-subhead text-neg-text">
+          <span className="flex-1">{problem}</span>
+          <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </Button>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
         <UploadTiles uploads={uploads} onDismiss={dismiss} onRetry={retry} onCancel={cancel} />
-        {!items
+        {!items && problem
+          ? null
+          : !items
           ? Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="aspect-[4/3] rounded-[14px]" />)
           : shown.map((m) => {
               const index = selected.indexOf(m.id);

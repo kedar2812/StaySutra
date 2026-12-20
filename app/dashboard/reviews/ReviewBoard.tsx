@@ -9,7 +9,15 @@ import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
 import { CopyField } from "../calendar/CalendarBoard";
 import { cn } from "@/lib/utils";
-import { addReview, declineReview, makeReviewLink, replyToReview, setReviewFeatured, setReviewPublished } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+
+const addReview = safe(server.addReview);
+const declineReview = safe(server.declineReview);
+const makeReviewLink = safe(server.makeReviewLink);
+const replyToReview = safe(server.replyToReview);
+const setReviewFeatured = safe(server.setReviewFeatured);
+const setReviewPublished = safe(server.setReviewPublished);
 
 export interface AdminReview {
   id: string;
@@ -243,7 +251,7 @@ function ReviewCard({ r }: { r: AdminReview }) {
                 title: "Published",
                 body: `On ${r.property.name}’s page now.`,
                 undo: async () => {
-                  await setReviewPublished(r.id, false);
+                  if (!(await setReviewPublished(r.id, false)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               })
@@ -277,7 +285,7 @@ function ReviewCard({ r }: { r: AdminReview }) {
                 title: "Declined",
                 body: "Kept here, off the website.",
                 undo: async () => {
-                  await declineReview(r.id, true);
+                  if (!(await declineReview(r.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
                 },
               })

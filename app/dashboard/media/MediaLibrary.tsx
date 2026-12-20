@@ -11,7 +11,12 @@ import { useToast } from "@/components/admin/toast";
 import { UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
-import { deleteMedia, updateMedia, type MediaItem } from "./actions";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
+import { type MediaItem } from "./actions";
+
+const deleteMedia = safe(server.deleteMedia);
+const updateMedia = safe(server.updateMedia);
 
 type Filter = "all" | "missing" | "unused" | string;
 

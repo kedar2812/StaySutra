@@ -37,7 +37,10 @@ echo "  db      $(du -h "$DB_FILE" | cut -f1)  $DB_FILE"
 
 # --- Uploads ----------------------------------------------------------------
 UP_FILE="$BACKUP_DIR/uploads-$STAMP.tar.gz"
-tar -czf "$UP_FILE.partial" -C / "${UPLOAD_DIR#/}"
+# Not the zips exported from the dashboard: they are copies of these same files.
+tar -czf "$UP_FILE.partial" \
+  --exclude="${UPLOAD_DIR#/}/private/backups" --exclude="${UPLOAD_DIR#/}/private/imports" \
+  -C / "${UPLOAD_DIR#/}"
 mv "$UP_FILE.partial" "$UP_FILE"
 echo "  uploads $(du -h "$UP_FILE" | cut -f1)  $UP_FILE"
 
