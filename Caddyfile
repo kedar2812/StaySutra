@@ -3,29 +3,101 @@
 
 {
 	email {$ACME_EMAIL}
+
+	servers {
+		# A client that dribbles its request in cannot hold a connection open.
+		timeouts {
+			read_header 10s
+			read_body 5m
+			write 10m
+			idle 2m
+		}
+		max_header_size 32KB
+	}
 }
 
-# Shared header block. Referenced by both sites so production and staging can
-# never drift apart on security posture.
-(security) {
+# One JSON line per request, read by fail2ban (scripts/security/). Kept two
+# weeks. Sign-in and review links are secrets, so they never reach the log.
+(access_log) {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 10
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp `(token=|/review/|/calendar/)[^&?/]+` `${1}REDACTED`
+				request>headers>Referer regexp `(token=|/review/)[^&?/]+` `${1}REDACTED`
+			}
+		}
+	}
+}
+
+# Paths only a vulnerability scanner asks for. Nothing here has ever existed on
+# this site; fail2ban bans an address that keeps asking.
+(no_scanners) {
+	@probe path_regexp (?i)(\.(php\d?|phtml|aspx?|jspx?|cgi|sql|bak|old|swp|ini|env)(/|$)|/\.(env|git|svn|hg|aws|ssh|vscode|idea|DS_Store|htaccess|htpasswd)|/(wp-(admin|login|content|includes|json)|xmlrpc|phpmyadmin|pma|cgi-bin|vendor/phpunit|actuator|solr|boaform|HNAP1|telescope|_ignition|server-status)(/|$|\.))
+	respond @probe 404
+
+	@method not method GET HEAD POST OPTIONS
+	respond @method 405
+}
+
+# Attack tools, scripted clients, and scrapers that take and give nothing back.
+# Search engines, link previews (WhatsApp, Instagram) and the AI assistants that
+# send visitors are let through on purpose: blocking them would hide the site.
+# Calendar feeds and the health check are exempt, because Airbnb and the rest
+# fetch those with plain scripts.
+(no_bad_bots) {
+	@badbot {
+		not path /calendar/* /api/health /api/cron/* /robots.txt
+		header_regexp User-Agent (?i)(sqlmap|nikto|nmap|masscan|zgrab|nuclei|wpscan|dirbuster|gobuster|feroxbuster|ffuf|hydra|acunetix|nessus|openvas|burp|python-requests|python-urllib|aiohttp|python-httpx|scrapy|curl/|wget/|go-http-client|libwww-perl|java/|headlesschrome|phantomjs|puppeteer|playwright|selenium|AhrefsBot|SemrushBot[/;]|MJ12bot|DotBot|PetalBot|Bytespider|BLEXBot|DataForSeoBot|serpstatbot|ZoominfoBot|MegaIndex|barkrowler|seekport|imagesift|httrack|webcopier|sitesucker)
+	}
+	respond @badbot 403
+
+	@noagent {
+		not path /calendar/* /api/health /api/cron/* /robots.txt
+		not header User-Agent *
+	}
+	respond @noagent 403
+}
+
+# Shared header block. Referenced by every site so they can never drift apart on
+# security posture. What a page may load and who may frame it differs between the
+# website and the dashboard, so those live in (security) and the admin site: set
+# twice, the block that deletes headers below would win, whatever the order.
+(security_base) {
 	header {
 		# HSTS. Two years, subdomains included, preload-eligible.
 		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
 
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "SAMEORIGIN"
-		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()"
 		Cross-Origin-Opener-Policy "same-origin"
-
-		# No fonts, scripts or styles are loaded from a third party — everything
-		# is self-hosted (DPR §4.3). The only external connection is GA4, and
-		# 'unsafe-inline' on script-src is required by Next's inline bootstrap.
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
 
 		-Server
 		-X-Powered-By
 	}
+}
+
+(security) {
+	import security_base
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+
+		# No fonts, scripts or styles are loaded from a third party — everything
+		# is self-hosted (DPR §4.3). The only external connection is GA4, and
+		# 'unsafe-inline' on script-src is required by Next's inline bootstrap.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com; font-src 'self'; connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com; frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+	}
+}
+
+(no_dashboard) {
+	@dashboard path /dashboard /dashboard/* /login /login/* /api/admin/* /api/auth/*
+	respond @dashboard 404
 }
 
 (app) {
@@ -45,15 +117,82 @@
 
 # A single 301 from www to the apex. One redirect, never a chain.
 www.{$DOMAIN} {
+	import access_log
+	import no_scanners
 	redir https://{$DOMAIN}{uri} permanent
 }
 
 {$DOMAIN} {
+	import access_log
 	import security
-	import app
+	import no_scanners
+	import no_bad_bots
+	import no_dashboard
+
+	# Only the owner form takes files; nothing else needs more than a page of text.
+	@form not path /api/owner-submission
+	request_body @form {
+		max_size 1MB
+	}
+	request_body /api/owner-submission {
+		max_size 230MB
+	}
 
 	# Uploads are served by the app through an authorised route, never from disk.
 	respond /uploads/* 404
+
+	import app
+}
+
+# ── Dashboard ───────────────────────────────────────────────────────────────
+#
+# Its own host, so the session cookie is never sent to the public site. Only
+# the dashboard's paths exist here; a link to a public page goes to the public
+# site. middleware.ts enforces the other half of the same rule.
+
+{$ADMIN_DOMAIN} {
+	import access_log
+
+	# `route` runs these in the order written; otherwise Caddy would reach the
+	# `handle` blocks before any of the refusals.
+	route {
+		import security_base
+		header {
+			X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"
+			X-Frame-Options "DENY"
+			Referrer-Policy "same-origin"
+			Cross-Origin-Resource-Policy "same-origin"
+			Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		}
+
+		import no_scanners
+		import no_bad_bots
+
+		respond /robots.txt "User-agent: *
+Disallow: /
+"
+		# No crawler of any kind has business here.
+		@crawler header_regexp User-Agent (?i)(bot|crawl|spider|slurp|facebookexternalhit|preview)
+		respond @crawler 403
+
+		redir / /dashboard 302
+
+		request_body /api/admin/media {
+			max_size 30MB
+		}
+		@other not path /api/admin/media
+		request_body @other {
+			max_size 2MB
+		}
+
+		@dashboard path /dashboard /dashboard/* /login /login/* /api/admin/* /api/auth/* /_next/* /media/* /library/* /fonts/* /icon* /apple-icon* /favicon.ico
+		handle @dashboard {
+			import app
+		}
+		handle {
+			redir https://{$DOMAIN}{uri} 302
+		}
+	}
 }
 
 # ── Staging ─────────────────────────────────────────────────────────────────
@@ -63,7 +202,10 @@ www.{$DOMAIN} {
 # and X-Robots-Tag on every response.
 
 {$STAGING_DOMAIN} {
+	import access_log
 	import security
+	import no_scanners
+	import no_dashboard
 
 	header {
 		X-Robots-Tag "noindex, nofollow, noarchive, nosnippet"

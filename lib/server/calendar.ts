@@ -1,3 +1,4 @@
+import { assertPublicUrl } from "./public-url";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "./db";
 import { parseIcs } from "@/lib/calendar/ics";
@@ -29,16 +30,23 @@ export type SyncResult =
   | { ok: false; feedId: string; error: string };
 
 async function fetchFeed(url: string): Promise<string> {
-  const parsed = new URL(url);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("The link must start with https://");
+  let target = new URL(url);
+  let res: Response;
+  // Redirects are followed by hand so each hop is checked, not only the first.
+  for (let hop = 0; ; hop++) {
+    await assertPublicUrl(target);
+    res = await fetch(target, {
+      headers: { "user-agent": "StaySutra-CalendarSync/1.0 (+https://staysutra.in)", accept: "text/calendar, */*" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      cache: "no-store",
+      redirect: "manual",
+    });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!next) break;
+    if (hop >= 4) throw new Error("That link keeps redirecting");
+    target = new URL(next, target);
   }
-  const res = await fetch(parsed, {
-    headers: { "user-agent": "StaySutra-CalendarSync/1.0 (+https://staysutra.in)", accept: "text/calendar, */*" },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    cache: "no-store",
-    redirect: "follow",
-  });
+  if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error("The calendar is larger than any real listing's");
   if (!res.ok) throw new Error(`The platform answered ${res.status} ${res.statusText}`.trim());
   const text = await res.text();
   if (text.length > MAX_BYTES) throw new Error("The calendar is larger than any real listing's");

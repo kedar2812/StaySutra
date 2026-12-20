@@ -9,6 +9,8 @@ const buckets = new Map<string, Bucket>();
 
 export function rateLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
+  // Keys come from visitors, so the map must not be able to grow for ever.
+  if (buckets.size > 20_000) for (const [k, b] of buckets) if (b.resetAt < now) buckets.delete(k);
   const bucket = buckets.get(key);
 
   if (!bucket || bucket.resetAt < now) {

@@ -6,6 +6,10 @@ export const SITE_URL = env(
   "https://staysutra.in",
 ).replace(/\/$/, "");
 
+/** Where the dashboard lives: its own host on the server, the site's own locally. Server only. */
+export const adminUrl = (path: string) =>
+  `${process.env.ADMIN_HOST?.trim() ? `https://${process.env.ADMIN_HOST.trim()}` : SITE_URL}${path}`;
+
 /** Fallback only — the live number is a dashboard setting. */
 export const WHATSAPP_NUMBER = env(
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,

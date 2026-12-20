@@ -5,6 +5,16 @@ import type { EnquiryStatus } from "@prisma/client";
 export const runtime = "nodejs";
 
 /**
+ * A guest can type "=HYPERLINK(…)" as their name, and a spreadsheet would run
+ * it. A leading quote makes it text. Phone numbers keep their plus sign.
+ */
+function cell(v: unknown): string {
+  const s = String(v);
+  const risky = /^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s()-]+$/.test(s);
+  return `"${(risky ? `'${s}` : s).replace(/"/g, '""')}"`;
+}
+
+/**
  * CSV of the current filter. UTF-8 with a BOM, CRLF line endings and every
  * field quoted, so it opens cleanly in Excel and Google Sheets with Indian
  * names and ₹ intact. Columns, in order: DPR §10.4.
@@ -27,7 +37,7 @@ export async function GET(request: Request) {
     e.refCode, e.createdAt.toISOString(), e.status, e.source, e.name, e.phone, e.email ?? "", e.property?.name ?? "", e.destination?.name ?? "",
     day(e.checkIn), day(e.checkOut), e.guests ?? "", e.message ?? "", e.utmSource ?? "", e.utmMedium ?? "", e.utmCampaign ?? "", e.pageUrl ?? "",
   ]);
-  const csv = [header, ...lines].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const csv = [header, ...lines].map((r) => r.map(cell).join(",")).join("\r\n");
   return new Response(`\uFEFF${csv}\r\n`, {
     headers: {
       "content-type": "text/csv; charset=utf-8",

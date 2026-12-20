@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { destroySession } from "@/lib/server/auth";
 
-export async function POST(request: Request) {
+export async function POST() {
   await destroySession();
-  return NextResponse.redirect(new URL("/login", request.url), 303);
+  // Relative on purpose: behind the proxy, request.url is the container's own address.
+  return new Response(null, { status: 303, headers: { location: "/login" } });
 }

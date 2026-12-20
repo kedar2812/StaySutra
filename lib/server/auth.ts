@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import type { Role } from "@prisma/client";
 import { db } from "./db";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Dashboard sessions.
@@ -18,8 +19,19 @@ import { db } from "./db";
  */
 
 export const SESSION_COOKIE = "ss_session";
+/**
+ * Says "this browser belongs to the team" and nothing else. The session cookie
+ * never leaves the dashboard's own host, so the public site uses this one to
+ * keep the team out of the visitor numbers. It grants no access to anything.
+ */
+export const TEAM_COOKIE = "ss_team";
 const SESSION_DAYS = 7;
+/** However busy a session is, it ends and asks for the password again. */
+const SESSION_MAX_DAYS = 30;
 const DAY = 86_400_000;
+
+/** The public site's domain, when the dashboard has a host of its own. */
+const teamCookieDomain = () => (process.env.ADMIN_HOST?.trim() ? new URL(SITE_URL).hostname : undefined);
 
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
@@ -55,13 +67,17 @@ export async function createSession(userId: string) {
     },
   });
   await db.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
-  (await cookies()).set(SESSION_COOKIE, token, {
+  await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  const jar = await cookies();
+  const base = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production" && !process.env.INSECURE_COOKIES,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     path: "/",
-    maxAge: 30 * 24 * 3600,
-  });
+    maxAge: SESSION_MAX_DAYS * 24 * 3600,
+  };
+  jar.set(SESSION_COOKIE, token, base);
+  jar.set(TEAM_COOKIE, "1", { ...base, domain: teamCookieDomain() });
 }
 
 export async function destroySession() {
@@ -69,6 +85,7 @@ export async function destroySession() {
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db.session.deleteMany({ where: { id: sha256(token) } });
   jar.delete(SESSION_COOKIE);
+  jar.delete({ name: TEAM_COOKIE, path: "/", domain: teamCookieDomain() });
 }
 
 export type SessionUser = { id: string; email: string; name: string; role: Role };
@@ -82,6 +99,7 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
     include: { user: { select: { id: true, email: true, name: true, role: true, isActive: true } } },
   });
   if (!session || session.expiresAt < new Date() || !session.user.isActive) return null;
+  if (Date.now() - session.createdAt.getTime() > SESSION_MAX_DAYS * DAY) return null;
 
   // Roll the window, at most once an hour.
   if (session.expiresAt.getTime() - Date.now() < SESSION_DAYS * DAY - 3_600_000) {

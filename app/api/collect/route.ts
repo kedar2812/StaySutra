@@ -1,4 +1,5 @@
 import { recordHit, recordLeave } from "@/lib/server/analytics";
+import { clientIp, rateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,8 @@ export const runtime = "nodejs";
  * ever surface as an error on the website. See lib/server/analytics.ts.
  */
 export async function POST(request: Request) {
+  // Generous, because one mobile network address can be hundreds of people.
+  if (!rateLimit(`hit:${clientIp(request.headers)}`, 600, 60_000)) return new Response(null, { status: 204 });
   const text = await request.text().catch(() => "");
   if (text.length > 2000) return new Response(null, { status: 204 });
   let body: { t?: string; id?: string; u?: string; r?: string; w?: number; s?: number } = {};

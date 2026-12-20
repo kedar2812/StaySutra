@@ -69,6 +69,13 @@ deleted once the review is complete or on your request.
 
 This site sets no advertising cookies and shows no third-party ad tags.
 
+The map on a stay's page is Google Maps. It loads when you scroll to it, and
+Google may then set its own cookies and see your IP address, under Google's
+privacy policy.
+
+To keep the site safe from attacks, the server keeps a log of the pages
+requested, with IP addresses, for up to 14 days.
+
 Your shortlist (the heart control on a stay) is stored in your own browser using
 local storage. It never reaches our servers and is not linked to you.
 

@@ -451,7 +451,7 @@ export function PropertyEditor({
                   <Field label="Street address" hint="Never shown publicly — shared with guests once confirmed.">
                     <Input value={draft.addressLine ?? ""} onChange={(e) => set("addressLine", e.target.value)} />
                   </Field>
-                  <Field label="Latitude" hint="From Google Maps: long-press the spot, copy the numbers." error={err("latitude")}>
+                  <Field label="Latitude" hint="Sets the pin on the public map. In Google Maps, long-press the spot and copy the numbers. Leave empty to show just the village." error={err("latitude")}>
                     <Input inputMode="decimal" value={draft.latitude ?? ""} onChange={(e) => set("latitude", e.target.value === "" ? null : Number(e.target.value))} />
                   </Field>
                   <Field label="Longitude" error={err("longitude")}>

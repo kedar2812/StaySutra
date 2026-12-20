@@ -11,10 +11,10 @@ import { SaveControl } from "@/components/site/SaveControl";
 import { Breadcrumbs } from "@/components/site/PageHero";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
 import { JsonLd } from "@/components/site/JsonLd";
+import { PropertyMap } from "@/components/site/PropertyMap";
 import { Chip } from "@/components/primitives/Chip";
 import { Icon, iconFor } from "@/components/primitives/Icon";
 import { Rule } from "@/components/primitives/Rule";
-import { Plate } from "@/components/primitives/Plate";
 import { Reveal } from "@/components/motion/Reveal";
 import { AvailabilityCalendar } from "@/components/site/AvailabilityCalendar";
 import { RiderBadge } from "@/components/site/RiderBadge";
@@ -87,6 +87,10 @@ export default async function PropertyPage({
   const mood = p.destination.mood as PlateMood | undefined;
   const wa = waMessage.property(p.name, p.destination.name, p.slug);
   const similar = similarTo(p);
+  const mapQuery =
+    p.latitude != null && p.longitude != null
+      ? `${p.latitude},${p.longitude}`
+      : [p.locality, p.city, p.state, "India"].filter(Boolean).join(", ");
   const price = priceLine(p);
   const [blocked, calendar] = hasDatabase()
     ? await Promise.all([getBlockedRanges(p.id), getCalendarStatus(p.id)])
@@ -335,30 +339,19 @@ export default async function PropertyPage({
             </Block>
           )}
 
-          {/* 10 · Location. A static plate keeps interactive-map JS off the
-              critical path; the link opens the real thing. DPR §7.6 (10) */}
+          {/* 10 · Location. The map loads lazily, off the critical path. It
+              pins the coordinates set in the dashboard, or the village when
+              there are none. DPR §7.6 (10) */}
           <Block title="Where it is">
             <div className="overflow-hidden rounded-card border border-[color:var(--hairline)]">
-              <div className="relative aspect-[21/9]">
-                <Plate seed={`map-${p.slug}`} scene={scene} mood="night" muted />
-                <div className="absolute inset-0 grid place-items-center">
-                  <span className="glass flex items-center gap-2 rounded-pill px-4 py-2 text-[0.8125rem] font-medium text-text-hi">
-                    <Icon name="pin" size={15} />
-                    {p.locality || p.city}
-                  </span>
-                </div>
-              </div>
+              <PropertyMap query={mapQuery} zoom={p.latitude != null && p.longitude != null ? 14 : 13} label={`${p.locality || p.city}, ${p.state}`} />
               <div className="flex flex-wrap items-center justify-between gap-4 bg-ink-800 px-5 py-4">
                 <p className="text-[0.9375rem] text-text-mid">
                   {p.locality ? `${p.locality}, ` : ""}
                   {p.city}, {p.state}
                 </p>
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                    p.latitude != null && p.longitude != null
-                      ? `${p.latitude},${p.longitude}`
-                      : `${p.name}, ${p.locality || ""} ${p.city} ${p.state}`,
-                  )}`}
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="press-sm inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold uppercase tracking-[0.12em] text-gold-500 transition-colors hover:text-gold-400"

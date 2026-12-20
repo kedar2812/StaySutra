@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, statfs, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { extname, join } from "node:path";
 import { ownerSubmissionSchema, refCode } from "@/lib/validation";
@@ -16,6 +16,7 @@ const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const MAX_DOC_BYTES = 20 * 1024 * 1024;
 const MAX_PHOTOS = 12;
 const MAX_DOCS = 5;
+const MIN_FREE_BYTES = 8 * 1024 ** 3;
 
 /**
  * Owner submission intake.
@@ -74,8 +75,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "too_many_files" }, { status: 422 });
   }
 
-  // MIME is sniffed from the part's own type and checked against a whitelist —
-  // extensions are never trusted, and the stored name never comes from the user.
+  // The declared type is checked against a whitelist, then against the file's
+  // own first bytes. Extensions are never trusted, and the stored name never
+  // comes from the user.
   for (const f of photos) {
     if (!PHOTO_TYPES.has(f.type) || f.size > MAX_PHOTO_BYTES) {
       return NextResponse.json({ error: "bad_photo" }, { status: 422 });
@@ -87,12 +89,21 @@ export async function POST(request: Request) {
     }
   }
 
+  for (const f of [...photos, ...documents]) {
+    if (!(await matchesType(f))) return NextResponse.json({ error: "bad_file" }, { status: 422 });
+  }
+
   const code = refCode("SP");
   const uploadDir = env(process.env.UPLOAD_DIR, join(process.cwd(), ".data", "uploads"));
 
   const stored: { kind: string; key: string; originalName: string; bytes: number }[] = [];
 
   try {
+    // Strangers must not be able to fill the disk the database lives on.
+    await mkdir(uploadDir, { recursive: true });
+    const disk = await statfs(uploadDir);
+    if (disk.bavail * disk.bsize < MIN_FREE_BYTES) throw new Error("disk nearly full, refusing uploads");
+
     for (const [kind, list] of [
       ["photos", photos],
       ["documents", documents],
@@ -126,6 +137,23 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ refCode: code });
+}
+
+/** Whether a file really is what it says it is, from its signature. */
+async function matchesType(file: File): Promise<boolean> {
+  const b = Buffer.from(await file.slice(0, 12).arrayBuffer());
+  switch (file.type) {
+    case "image/jpeg":
+      return b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+    case "image/png":
+      return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    case "image/webp":
+      return b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP";
+    case "application/pdf":
+      return b.toString("latin1", 0, 5) === "%PDF-";
+    default:
+      return false;
+  }
 }
 
 /** Extension derived from the sniffed type, not from the uploaded filename. */

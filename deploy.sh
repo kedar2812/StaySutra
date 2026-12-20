@@ -98,6 +98,9 @@ if ! git diff --quiet "$BEFORE" HEAD -- Caddyfile; then
   docker compose run --rm -T --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
     && docker compose up -d --no-deps --force-recreate caddy \
     || fail "The new Caddyfile is not valid. Caddy is still running the old one."
+else
+  # A no-op unless docker-compose.yml changed something about it.
+  docker compose up -d --no-deps caddy
 fi
 
 log "Cleaning up old rollback tags (keeping the last 3)"

@@ -29,6 +29,8 @@ async function main() {
     create: { email, name, role, passwordHash },
     update: { passwordHash, isActive: true },
   });
+  // A new password ends every session opened with the old one.
+  await prisma.session.deleteMany({ where: { userId: u.id } });
   console.log(`${u.email} (${u.role}) is ready.`);
   if (!process.env.PASSWORD) console.log(`Password: ${password}   ← shown once; change it after signing in.`);
 }

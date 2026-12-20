@@ -34,7 +34,7 @@ export function isBot(headers: Headers): boolean {
 
 /** A signed-in dashboard user browsing their own site is not traffic. */
 export function isTeam(headers: Headers): boolean {
-  return /(?:^|;\s*)ss_session=/.test(headers.get("cookie") ?? "");
+  return /(?:^|;\s*)ss_(?:session|team)=/.test(headers.get("cookie") ?? "");
 }
 
 const SOURCES: [RegExp, string][] = [

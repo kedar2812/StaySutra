@@ -13,7 +13,12 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const enabled = process.env.DASHBOARD_ENABLED === "true" && Boolean(process.env.DATABASE_URL?.trim());
 
-  if (!enabled) {
+  // The dashboard answers on its own host and nowhere else. Caddy enforces the
+  // same rule in front of this one.
+  const adminHost = process.env.ADMIN_HOST?.trim().toLowerCase();
+  const host = request.headers.get("host")?.split(":")[0]?.toLowerCase();
+
+  if (!enabled || (adminHost && host !== adminHost)) {
     return new NextResponse("Not found", { status: 404, headers: { "x-robots-tag": "noindex" } });
   }
 

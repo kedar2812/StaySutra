@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { syncAllFeeds } from "@/lib/server/calendar";
 import { hasDatabase } from "@/lib/server/db";
 
@@ -14,9 +15,11 @@ export const dynamic = "force-dynamic";
  *
  *   curl -H "Authorization: Bearer $CRON_SECRET" https://staysutra.in/api/cron/calendar-sync
  */
+const digest = (s: string) => createHash("sha256").update(s).digest();
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!secret || !timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${secret}`))) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   if (!hasDatabase()) return NextResponse.json({ error: "no_database" }, { status: 503 });

@@ -18,6 +18,7 @@ services:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
         NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER}
         NEXT_PUBLIC_GA4_ID: ${NEXT_PUBLIC_GA4_ID}
+        NEXT_PUBLIC_GOOGLE_MAPS_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_KEY:-}
     restart: unless-stopped
     depends_on:
       db:
@@ -28,6 +29,12 @@ services:
       HOSTNAME: "0.0.0.0"
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
       UPLOAD_DIR: /var/staysutra/uploads
+      # Owner submissions, and any enquiry the database could not take. On the
+      # bind mount, because the container's own disk is read-only and thrown
+      # away. Outside media/, the only folder the website can serve from.
+      ENQUIRY_LOG_PATH: /var/staysutra/uploads/private/enquiries.jsonl
+      # The dashboard answers on this host only. See middleware.ts.
+      ADMIN_HOST: ${ADMIN_DOMAIN:-admin.staysutra.in}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
       NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER}
       RESEND_API_KEY: ${RESEND_API_KEY}
@@ -47,6 +54,17 @@ services:
       - /var/staysutra/uploads:/var/staysutra/uploads
     networks:
       - internal
+      - data
+    # If someone ever did run code in here, there is nothing to write to, no
+    # privilege to gain and a ceiling on what it can use.
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+      - /app/.next/cache:size=768m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 4g
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -75,7 +93,7 @@ services:
       SEED_OWNER_NAME: ${SEED_OWNER_NAME}
       SEED_OWNER_PASSWORD: ${SEED_OWNER_PASSWORD}
     networks:
-      - internal
+      - data
 
   db:
     image: postgres:16-alpine
@@ -89,8 +107,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - /var/staysutra/backups:/backups
+    # No route to the internet in either direction.
     networks:
-      - internal
+      - data
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
     # Deliberately not published to the host. Nothing outside this network
     # needs to reach Postgres, and UFW only allows 22/80/443 anyway.
     healthcheck:
@@ -110,6 +131,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.staysutra.in}
       STAGING_DOMAIN: ${STAGING_DOMAIN}
       STAGING_USER: ${STAGING_USER}
       # bcrypt hash; single-quote it in .env or compose eats the $ signs.
@@ -119,8 +141,14 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+      # Read by fail2ban on the host.
+      - /var/log/caddy:/var/log/caddy
     networks:
       - internal
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   pgdata:
@@ -130,3 +158,6 @@ volumes:
 networks:
   internal:
     driver: bridge
+  data:
+    driver: bridge
+    internal: true

@@ -15,8 +15,19 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   const ip = clientIp(await headers());
 
   if (!email || !password) return { error: "Enter your email and password.", email };
-  // Slow a guesser down without locking a real person out for long.
-  if (!rateLimit(`login:${ip}`, 10, 15 * 60_000) || !rateLimit(`login:${email}`, 6, 15 * 60_000)) {
+  if (email.length > 160 || password.length > 200) return { error: "That email and password do not match." };
+  /*
+   * Slow a guesser down without letting one lock the owner out. The tight
+   * limit is per address AND account, because the owner's email is public: a
+   * stranger burning six tries from their own address must not close the door
+   * on the real person. The wide per-account limit stops guessing spread over
+   * many addresses.
+   */
+  if (
+    !rateLimit(`login:${ip}`, 10, 15 * 60_000) ||
+    !rateLimit(`login:${ip}:${email}`, 6, 15 * 60_000) ||
+    !rateLimit(`login:${email}`, 100, 15 * 60_000)
+  ) {
     return { error: "Too many attempts. Wait a few minutes and try again.", email };
   }
 

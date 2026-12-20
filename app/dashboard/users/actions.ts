@@ -6,7 +6,7 @@ import type { Role } from "@prisma/client";
 import { authorize, hashPassword, logActivity, sha256 } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { run, UserError } from "@/lib/server/action";
-import { SITE_URL } from "@/lib/site";
+import { adminUrl } from "@/lib/site";
 
 const roles = ["OWNER", "MANAGER", "EDITOR"] as const;
 
@@ -14,7 +14,7 @@ const roles = ["OWNER", "MANAGER", "EDITOR"] as const;
 async function issueLink(userId: string, kind: "INVITE" | "RESET") {
   const token = randomBytes(24).toString("base64url");
   await db.userToken.create({ data: { id: sha256(token), userId, kind, expiresAt: new Date(Date.now() + 72 * 3_600_000) } });
-  return `${SITE_URL}/login/set-password?token=${token}`;
+  return adminUrl(`/login/set-password?token=${token}`);
 }
 
 export async function inviteUser(input: { name: string; email: string; role: Role }) {

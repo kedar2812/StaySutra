@@ -146,7 +146,7 @@ with empty values.
 | `NEXT_PUBLIC_GA4_ID` | `G-XXXXXXXXXX` | Analytics. **Omit and GA4 does not load at all** |
 
 Compose additionally needs `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
-`DOMAIN`, `STAGING_DOMAIN`, `ACME_EMAIL`, `STAGING_USER`,
+`DOMAIN`, `ADMIN_DOMAIN`, `STAGING_DOMAIN`, `ACME_EMAIL`, `STAGING_USER`,
 `STAGING_PASSWORD_HASH`.
 
 ### Rotating a secret
@@ -206,7 +206,7 @@ systemctl daemon-reload && systemctl enable --now staysutra-autodeploy.timer
 echo '0 3 * * * /opt/staysutra/scripts/backup.sh >> /var/log/staysutra-backup.log 2>&1' | crontab -u deploy -
 ```
 
-Then sign in at `https://<domain>/dashboard`, open **Calendar** and connect
+Then, as root, `/opt/staysutra/scripts/security/harden.sh`. Sign in at `https://admin.<domain>`, open **Calendar** and connect
 Airbnb (docs/CALENDAR-SYNC.md). Invite the rest of the team from **Team**.
 
 ---
@@ -259,6 +259,36 @@ applies committed migrations and never resets.
 
 **Phase 2 rule (DPR §0.3):** Phase 2 migrations must be additive. No migration
 may drop or rename a Phase 1 column.
+
+---
+
+## 6a. Security
+
+**The dashboard lives at `https://admin.staysutra.in`** and nowhere else. On the
+public site `/dashboard` and `/login` answer 404. Both `Caddyfile` and
+`middleware.ts` enforce this (`ADMIN_DOMAIN` in `.env`), so the session cookie
+is never sent to the public website.
+
+| Layer | What it does | Where |
+|---|---|---|
+| Edge | Refuses scanners, attack tools, scripted clients and scrapers; caps request sizes; drops slow connections | `Caddyfile` |
+| Bans | Blocks an address at the firewall for probing, password guessing, hammering forms or flooding. Repeat offenders get longer bans, up to four weeks | `scripts/security/harden.sh` |
+| Sign-in | Argon2id, 12-character minimum, guessable passwords refused, limits per address and per account, sessions end after 7 idle days or 30 in total | `lib/server/auth.ts`, `lib/password.ts` |
+| Containers | Read-only disk, no privileges, memory and process limits. The database has no route to the internet | `docker-compose.yml` |
+| Server | SSH by key only, firewall, automatic security patches with a restart at 04:30 if one needs it | `scripts/security/harden.sh` |
+
+Search engines, WhatsApp and Instagram previews, and AI assistants are allowed
+on the public site on purpose. Without them nobody would find it.
+
+```bash
+fail2ban-client status staysutra-scan     # who is banned (also -login, -abuse, -flood)
+fail2ban-client unban 1.2.3.4             # let someone back in
+/opt/staysutra/scripts/security/harden.sh # re-apply after editing it (as root)
+```
+
+Run `npm audit --omit=dev` monthly and update Next.js promptly when it appears
+there. Anyone who can push to `main`, or sign in to Hostinger, controls the
+site: both accounts need a strong password and two-step verification.
 
 ---
 
@@ -319,6 +349,13 @@ Ratings: leave `ratingValue` and `ratingCount` as `null` unless you have a real
 value. The UI hides the element entirely when they are null, and the JSON-LD
 omits `aggregateRating`. Publishing an invented rating is a manual-action risk
 with Google and is prohibited by the DPR.
+
+### The map on a stay's page
+
+Google Maps, pinned to the latitude and longitude in the property's Location
+tab, or the village when they are empty. It works without a key. To use the
+official Maps Embed API, put a key restricted to `staysutra.in` in
+`NEXT_PUBLIC_GOOGLE_MAPS_KEY` and redeploy.
 
 ### Change the WhatsApp number
 
