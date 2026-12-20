@@ -10,6 +10,8 @@ const text = (max: number) => z.string().trim().max(max, `Keep it under ${max} c
 const optText = (max: number) => text(max).transform((v) => v || null);
 const slugRe = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const rupees = z.number().int().min(0).max(10_000_000).nullable();
+
 const propertySchema = z.object({
   id: z.string(),
   slug: z.string().trim().regex(slugRe, "Lowercase letters, numbers and hyphens only").max(80),
@@ -34,7 +36,11 @@ const propertySchema = z.object({
   checkInTime: z.string().regex(/^$|^\d{2}:\d{2}$/).transform((v) => v || null),
   checkOutTime: z.string().regex(/^$|^\d{2}:\d{2}$/).transform((v) => v || null),
   minNights: z.number().int().min(1).max(60),
-  startingPrice: z.number().int().min(0).max(10_000_000).nullable(),
+  startingPrice: rupees,
+  sundayPrice: rupees,
+  weekendPrice: rupees,
+  extraGuestFee: rupees,
+  securityDeposit: rupees,
   priceLabel: optText(24),
   priceGroupSize: z.number().int().min(1).max(500).nullable(),
   priceNote: optText(240),
@@ -96,6 +102,10 @@ export async function saveProperty(input: PropertyInput) {
           checkOutTime: p.checkOutTime,
           minNights: p.minNights,
           startingPrice: p.startingPrice,
+          sundayPrice: p.sundayPrice,
+          weekendPrice: p.weekendPrice,
+          extraGuestFee: p.extraGuestFee,
+          securityDeposit: p.securityDeposit,
           priceLabel: p.priceLabel,
           priceGroupSize: p.priceGroupSize,
           priceNote: p.priceNote,

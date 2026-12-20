@@ -397,6 +397,7 @@ function UserMenu({ user, collapsed }: { user: { name: string; email: string; ro
   const form = useRef<HTMLFormElement>(null);
   const items: MenuItem[] = [
     { label: user.email, icon: "mail", disabled: true },
+    { label: "Settings and password", icon: "settings", href: "/dashboard/settings" },
     { label: "Sign out", icon: "logout", onSelect: () => form.current?.requestSubmit() },
   ];
   return (

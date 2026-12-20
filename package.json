@@ -13,7 +13,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:dev": "node scripts/dev-db.mjs",
-    "test": "node --import tsx --test lib/calendar/calendar.test.ts lib/server/security.test.ts",
+    "test": "node --import tsx --test lib/calendar/calendar.test.ts lib/server/security.test.ts lib/server/enquiries.test.ts",
     "calendar:sync": "tsx scripts/calendar-sync.ts",
     "user:create": "tsx scripts/create-user.ts",
     "postinstall": "prisma generate"

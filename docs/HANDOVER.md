@@ -141,7 +141,8 @@ with empty values.
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin, **no trailing slash** | Canonicals, sitemap, OG. **Also gates robots.txt — see §8** |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Country code, no `+` or spaces: `917715073653` | Every WhatsApp deep link |
 | `RESEND_API_KEY` | Resend API key | Notification email |
-| `ENQUIRY_NOTIFY_EMAIL` | Where enquiries land | Notification email |
+| `ENQUIRY_NOTIFY_EMAIL` | Where enquiries land. Empty = the email address in Dashboard → Settings | Notification email |
+| `ENQUIRY_FROM_EMAIL` | Sender. Empty = Resend's test sender, which only delivers to the address that owns the Resend account | Notification email, once staysutra.in is verified at Resend |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile | Form spam protection |
 | `NEXT_PUBLIC_GA4_ID` | `G-XXXXXXXXXX` | Analytics. **Omit and GA4 does not load at all** |
 
@@ -415,7 +416,7 @@ guests", which hides itself until there is at least one.
 
 The official number is +91 77150 73653 (calls and WhatsApp), the email
 staysutrain@gmail.com, the location Mumbai, India. They live in Dashboard →
-Site content → Contact & announcement; every page reads them from there.
+Settings → Business details; every page reads them from there.
 `NEXT_PUBLIC_WHATSAPP_NUMBER` in the server's `.env` is only a fallback — set
 it to `917715073653` too.
 

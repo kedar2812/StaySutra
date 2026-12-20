@@ -29,17 +29,6 @@ export default async function ContentPage() {
         const m = slotIds[s.key] ? byId.get(slotIds[s.key]!) : undefined;
         return { ...s, media: m ? { id: m.id, src: mediaUrl(m.storageKey), alt: m.alt } : null };
       })}
-      settings={{
-        whatsappNumber: site.settings.whatsappNumber,
-        phone: site.settings.phone,
-        email: site.settings.email,
-        instagram: site.settings.instagram,
-        instagramHandle: site.settings.instagramHandle,
-        officeLocality: site.settings.officeLocality,
-        responseTime: site.settings.responseTime,
-        announcement: site.settings.announcement,
-        cancellation: site.settings.policies.cancellation,
-      }}
     />
   );
 }

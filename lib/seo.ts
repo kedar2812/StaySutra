@@ -107,7 +107,8 @@ export function lodgingSchema(p: PropertyView): Json {
   };
 
   if (p.startingPrice !== null) {
-    schema.priceRange = `From ₹${p.startingPrice}`;
+    const top = Math.max(p.startingPrice, p.sundayPrice ?? 0, p.weekendPrice ?? 0);
+    schema.priceRange = top > p.startingPrice ? `₹${p.startingPrice} - ₹${top}` : `From ₹${p.startingPrice}`;
   }
 
   // aggregateRating is emitted only when a real rating exists. DPR §8.3

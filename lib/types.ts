@@ -69,7 +69,14 @@ export interface PropertySeed {
   checkInTime: string;
   checkOutTime: string;
   minNights: number;
+  /** Every night, or Monday to Thursday once the two below are set. */
   startingPrice: number | null;
+  sundayPrice?: number | null;
+  /** Friday and Saturday nights. */
+  weekendPrice?: number | null;
+  /** For each guest beyond priceGroupSize. */
+  extraGuestFee?: number | null;
+  securityDeposit?: number | null;
   /** "From" unless the price is for something narrower, e.g. "Weekends". */
   priceLabel?: string | null;
   /** Group size the price covers — shown as an honest per-head figure. */

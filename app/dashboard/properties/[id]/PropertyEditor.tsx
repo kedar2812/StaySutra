@@ -23,6 +23,7 @@ import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
 import { ConfirmDialog } from "@/components/admin/sheet";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
+import { nightRates, priceExtras } from "@/lib/pricing";
 import { cn, inr } from "@/lib/utils";
 import { archiveProperty, checkSlug, duplicateProperty, saveProperty, setPropertyStatus, type PropertyInput } from "../actions";
 
@@ -45,7 +46,7 @@ const FIELD_TAB: Record<string, Tab> = {
   name: "basics", slug: "basics", tagline: "basics", description: "basics", categoryId: "basics", destinationId: "basics", curatorNote: "basics",
   images: "gallery",
   maxGuests: "rooms", bedrooms: "rooms", bathrooms: "rooms", beds: "rooms", sleeping: "rooms", checkInTime: "rooms", checkOutTime: "rooms", minNights: "rooms", houseRules: "rooms", cancellationPolicy: "rooms",
-  startingPrice: "pricing", priceLabel: "pricing", priceGroupSize: "pricing", priceNote: "pricing",
+  startingPrice: "pricing", weekendPrice: "pricing", sundayPrice: "pricing", extraGuestFee: "pricing", securityDeposit: "pricing", priceLabel: "pricing", priceGroupSize: "pricing", priceNote: "pricing",
   riderNote: "amenities",
   city: "location", state: "location", locality: "location", addressLine: "location", latitude: "location", longitude: "location",
   metaTitle: "seo", metaDescription: "seo",
@@ -614,29 +615,42 @@ function SlugField({ id, value, original, live, error, onChange }: { id: string;
 
 /* — Pricing ——————————————————————————————————————————————————— */
 
+type Money = "startingPrice" | "weekendPrice" | "sundayPrice" | "extraGuestFee" | "securityDeposit";
+
+function Rupees({ label, hint, k, draft, set, err }: { label: string; hint: string; k: Money; draft: Draft; set: (k: Money, v: number | null) => void; err: (k: string) => string | undefined }) {
+  return (
+    <Field label={label} hint={hint} error={err(k)}>
+      <Input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        value={draft[k] ?? ""}
+        onChange={(e) => set(k, num(e.target.value))}
+        leading={<span className="text-callout font-medium">₹</span>}
+        className="tabular-nums"
+      />
+    </Field>
+  );
+}
+
 function PricingTab({ draft, set, err }: { draft: Draft; set: <K extends keyof Draft>(k: K, v: Draft[K]) => void; err: (k: string) => string | undefined }) {
+  const costs = [...nightRates(draft).map((r) => ({ label: r.nights, amount: r.amount })), ...priceExtras(draft)];
   const each = draft.startingPrice && draft.priceGroupSize ? Math.round(draft.startingPrice / draft.priceGroupSize / 50) * 50 : null;
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader title="Price" description="For display — there is no payment on the site. Leave empty to show “Price on request”." />
         <div className="grid gap-5 sm:grid-cols-3">
-          <Field label="Price per night" error={err("startingPrice")}>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              value={draft.startingPrice ?? ""}
-              onChange={(e) => set("startingPrice", num(e.target.value))}
-              leading={<span className="text-callout font-medium">₹</span>}
-              className="tabular-nums"
-            />
-          </Field>
-          <Field label="Shown as" hint="“From”, “Weekends”…" error={err("priceLabel")}>
-            <Input value={draft.priceLabel ?? ""} onChange={(e) => set("priceLabel", e.target.value)} placeholder="From" maxLength={24} />
-          </Field>
-          <Stepper label="For a group of" hint="Shows the per-guest figure" value={draft.priceGroupSize} onChange={(v) => set("priceGroupSize", v)} />
+          <Rupees label="Monday to Thursday" hint="Per night" k="startingPrice" {...{ draft, set, err }} />
+          <Rupees label="Friday and Saturday" hint="Empty = same price" k="weekendPrice" {...{ draft, set, err }} />
+          <Rupees label="Sunday" hint="Empty = same price" k="sundayPrice" {...{ draft, set, err }} />
+          <Stepper label="Guests included" hint="Covered by the price" value={draft.priceGroupSize} onChange={(v) => set("priceGroupSize", v)} error={err("priceGroupSize")} />
+          <Rupees label="Each extra guest" hint="Empty = not shown" k="extraGuestFee" {...{ draft, set, err }} />
+          <Rupees label="Security deposit" hint="Empty = not shown" k="securityDeposit" {...{ draft, set, err }} />
         </div>
+        <Field label="Word before the price" hint="Empty = “From”" className="mt-5" error={err("priceLabel")}>
+          <Input value={draft.priceLabel ?? ""} onChange={(e) => set("priceLabel", e.target.value)} placeholder="From" maxLength={24} />
+        </Field>
         <Field label="The small print" className="mt-5" count={(draft.priceNote ?? "").length} max={240} error={err("priceNote")}>
           <Textarea value={draft.priceNote ?? ""} onChange={(e) => set("priceNote", e.target.value)} className="min-h-[5rem]" />
         </Field>
@@ -654,6 +668,16 @@ function PricingTab({ draft, set, err }: { draft: Draft; set: <K extends keyof D
               </p>
               {each && <p className="mt-1 text-[0.875rem] font-medium text-[#f2c75c]">≈ {inr(each)} per guest for {draft.priceGroupSize}</p>}
               {draft.priceNote && <p className="mt-3 text-[0.8125rem] leading-relaxed text-white/60">{draft.priceNote}</p>}
+              {costs.length > 0 && (
+                <dl className="mt-4 text-[0.875rem]">
+                  {costs.map((row) => (
+                    <div key={row.label} className="flex justify-between gap-4 border-t border-white/15 py-2">
+                      <dt className="text-white/70">{row.label}</dt>
+                      <dd className="font-semibold tabular-nums">{row.amount}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
           </motion.div>
         ) : null}

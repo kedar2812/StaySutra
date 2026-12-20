@@ -26,7 +26,7 @@ import { getContent } from "@/lib/content";
 import { breadcrumbSchema, lodgingSchema, pageMeta } from "@/lib/seo";
 import { waMessage, whatsappLink } from "@/lib/site";
 import { clockTime, plural } from "@/lib/utils";
-import { priceLine } from "@/lib/pricing";
+import { nightRates, priceExtras, priceLine } from "@/lib/pricing";
 import { nextFreeWeekend, shortDay } from "@/lib/calendar/dates";
 import type { PlateMood, PlateScene } from "@/lib/plate";
 import type { PropertyView } from "@/lib/types";
@@ -92,6 +92,7 @@ export default async function PropertyPage({
       ? `${p.latitude},${p.longitude}`
       : [p.locality, p.city, p.state, "India"].filter(Boolean).join(", ");
   const price = priceLine(p);
+  const costs = [...nightRates(p).map((r) => ({ label: r.nights, amount: r.amount, unit: "/ night" })), ...priceExtras(p).map((r) => ({ ...r, unit: "" }))];
   const [blocked, calendar] = hasDatabase()
     ? await Promise.all([getBlockedRanges(p.id), getCalendarStatus(p.id)])
     : [[], { channels: [] as string[], lastSyncedAt: null, listings: [] as { label: string; url: string }[] }];
@@ -499,6 +500,22 @@ export default async function PropertyPage({
                 there is no instant booking here on purpose.
               </p>
             </div>
+            {costs.length > 0 && (
+              <dl className="mt-6">
+                {costs.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-baseline justify-between gap-6 border-t border-[color:var(--hairline)] py-4 last:border-b"
+                  >
+                    <dt className="text-[0.9375rem] text-text-mid">{row.label}</dt>
+                    <dd className="t-num whitespace-nowrap text-lg text-text-hi">
+                      {row.amount}
+                      {row.unit && <span className="t-caption ml-1.5">{row.unit}</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
 
           </Block>
 

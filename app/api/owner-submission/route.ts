@@ -1,11 +1,12 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { mkdir, statfs, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { extname, join } from "node:path";
 import { ownerSubmissionSchema, refCode } from "@/lib/validation";
 import { appendEnquiry } from "@/lib/server/enquiry-log";
 import { clientIp, rateLimit } from "@/lib/server/rate-limit";
-import { env } from "@/lib/utils";
+import { notifyTeam } from "@/lib/server/notify";
+import { env, inr } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,7 +30,7 @@ const MIN_FREE_BYTES = 8 * 1024 ** 3;
  * Still to wire in P1-12, alongside the database:
  *   - sharp re-encode of every image, which also strips EXIF and any payload
  *   - Prisma write to OwnerSubmission + SubmissionAsset
- *   - confirmation email to the owner, notification to StaySutra
+ *   - confirmation email to the owner
  * DPR §7.8, §11
  */
 export async function POST(request: Request) {
@@ -135,6 +136,30 @@ export async function POST(request: Request) {
     console.error("[owner-submission] persist failed", { refCode: code, error });
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
+
+  const o = parsed.data;
+  after(() =>
+    notifyTeam({
+      subject: `Property to list ${code}: ${o.propertyName}, ${o.city}`,
+      rows: [
+        ["Owner", o.ownerName],
+        ["Mobile", o.ownerPhone],
+        ["Email", o.ownerEmail],
+        ["Property", o.propertyName],
+        ["Type", o.propertyType],
+        ["Where", [o.locality, o.city, o.state].filter(Boolean).join(", ")],
+        ["Sleeps", o.maxGuests],
+        ["Bedrooms", o.bedrooms],
+        ["Bathrooms", o.bathrooms],
+        ["Expected price", o.expectedPrice ? inr(o.expectedPrice) : null],
+        ["Files", `${photos.length} photos, ${documents.length} documents`],
+        ["Reference", code],
+      ],
+      message: o.notes,
+      guest: { name: o.ownerName, phone: o.ownerPhone, email: o.ownerEmail },
+      refCode: code,
+    }),
+  );
 
   return NextResponse.json({ refCode: code });
 }

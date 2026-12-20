@@ -8,7 +8,7 @@ import { Button, ButtonLink } from "@/components/primitives/Button";
 import { Field, Honeypot, TextArea } from "@/components/primitives/Field";
 import { Icon } from "@/components/primitives/Icon";
 import { enquirySchema, type EnquiryInput } from "@/lib/validation";
-import { whatsappLink } from "@/lib/site";
+import { waDate, whatsappLink } from "@/lib/site";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 import { isRangeFree } from "@/lib/calendar/dates";
@@ -45,6 +45,8 @@ export function EnquiryForm({
   className?: string;
 }) {
   const [ref, setRef] = useState<string | null>(null);
+  /** Dates and head count, repeated in the WhatsApp message so the team need not ask. */
+  const [trip, setTrip] = useState("");
   const [failed, setFailed] = useState(false);
   const [startedAt] = useState(() => Date.now());
 
@@ -86,6 +88,14 @@ export function EnquiryForm({
       }
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { refCode: string };
+      setTrip(
+        [
+          values.checkIn && waDate(values.checkIn) + (values.checkOut ? ` to ${waDate(values.checkOut)}` : ""),
+          values.guests && `${values.guests} ${Number(values.guests) === 1 ? "guest" : "guests"}`,
+        ]
+          .filter(Boolean)
+          .join(", "),
+      );
       setRef(data.refCode);
       track("enquiry_submit", { property_slug: propertySlug ?? null, source });
     } catch {
@@ -144,7 +154,7 @@ export function EnquiryForm({
           ))}
         </ol>
         <ButtonLink
-          href={whatsappLink(`${waMessage} Ref: ${ref}`)}
+          href={whatsappLink(`${waMessage} Enquiry ${ref}${trip ? `: ${trip}` : ""}.`)}
           target="_blank"
           rel="noreferrer noopener"
           icon="whatsapp"

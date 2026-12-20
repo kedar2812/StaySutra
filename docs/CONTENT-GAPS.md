@@ -32,14 +32,15 @@ Every slot is swappable from Dashboard → Website → Page photos.
 Imported from airbnb.co.uk/rooms/1755648454354415608 (the client's own listing).
 **Needs the client's word on:**
 
-- **Capacity.** Airbnb's header and house rules say 15 overnight guests; the
-  listing text says "comfortably up to 20". The site shows 20.
+- **Capacity and rates** — closed. 15 overnight guests; ₹24,999 Monday to
+  Thursday, ₹34,999 Friday and Saturday, ₹29,999 Sunday, for 10 guests; ₹3,500
+  for each extra guest; ₹5,000 security deposit (client, 20 December 2026).
+  Still to confirm: whether the extra guest charge is per night, and when the
+  deposit is returned. The site says neither.
 - **Check-in / check-out times** — not on the listing; hidden until set.
-- **Weekday price** — only the Friday–Sunday rate (₹34,999 for 10) is
-  published, so the site labels it "Weekends".
 - **Curator note** ("Why StaySutra recommends it") — left empty rather than
   written for them.
-- **Cancellation terms** — the site-wide default (unsigned, developer-drafted) applies until the client edits it in Dashboard → Website → Contact & announcement, or sets terms on the property.
+- **Cancellation terms** — the site-wide default (unsigned, developer-drafted) applies until the client edits it in Dashboard → Settings → Business details, or sets terms on the property.
 - **Airbnb iCal export link** — paste it in Dashboard → Calendar (see
   docs/CALENDAR-SYNC.md); without it the site cannot see Airbnb bookings.
 
@@ -221,7 +222,7 @@ packages. Listed so nothing looks finished that is not.
 | `DATABASE_URL` / Postgres | Site reads `/content` through `lib/content.ts`; schema and seed are complete and ready to run | P1-02, once the VPS exists |
 | Enquiry persistence | `POST /api/enquiry` validates, rate-limits, checks honeypot and fill time, and appends to a JSON-lines write-ahead log so nothing a visitor sends is lost. Replayed into `Enquiry` once the DB is up | P1-11 |
 | Cloudflare Turnstile | Env vars declared; honeypot + 3-second timing check + IP/phone rate limiting are live | P1-11 |
-| Notification email (Resend) | Not sending. Needs a verified sending domain with SPF and DKIM | P1-11 |
+| Notification email (Resend) | Built (`lib/server/notify.ts`). Sends once `RESEND_API_KEY` is set on the server | P1-11 |
 | Owner-submission uploads | `POST /api/owner-submission` validates, sniffs MIME against a whitelist, caps sizes, writes with randomised keys under `UPLOAD_DIR` outside the web root, documents in their own subtree | P1-12 |
 | sharp re-encode | Not running. Required to strip EXIF and any embedded payload | P1-12 |
 | GA4 | Loads only when `NEXT_PUBLIC_GA4_ID` is set. All eight §8.5 events are wired at their call sites | P1-14, on the client's Google account |

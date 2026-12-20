@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { enquirySchema, refCode } from "@/lib/validation";
 import { appendEnquiry } from "@/lib/server/enquiry-log";
 import { clientIp, rateLimit } from "@/lib/server/rate-limit";
@@ -6,6 +6,8 @@ import { db, hasDatabase } from "@/lib/server/db";
 import { getBlockedRangesFresh } from "@/lib/server/calendar";
 import { isRangeFree } from "@/lib/calendar/dates";
 import { recordHit } from "@/lib/server/analytics";
+import { notifyTeam } from "@/lib/server/notify";
+import { formatDate } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -21,8 +23,8 @@ export const runtime = "nodejs";
  * Dates that clash with a booked night on any connected platform are refused
  * with a 409, so a guest cannot ask for a night Airbnb has already sold.
  *
- * Still to wire once the mail domain exists: Turnstile verification and the
- * Resend notification to ENQUIRY_NOTIFY_EMAIL. DPR §6.1
+ * Once saved, the team is emailed (lib/server/notify.ts). Still to wire:
+ * Turnstile verification. DPR §6.1
  */
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
@@ -64,7 +66,7 @@ export async function POST(request: Request) {
   const property =
     hasDatabase() && data.propertySlug
       ? await db.property
-          .findUnique({ where: { slug: data.propertySlug }, select: { id: true, destinationId: true } })
+          .findUnique({ where: { slug: data.propertySlug }, select: { id: true, destinationId: true, name: true } })
           .catch(() => null)
       : null;
 
@@ -74,6 +76,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "dates_unavailable" }, { status: 409 });
     }
   }
+
+  const tellTeam = () =>
+    after(() =>
+      notifyTeam({
+        subject: `New enquiry ${code}: ${data.name}${property ? `, ${property.name}` : ""}`,
+        rows: [
+          ["Name", data.name],
+          ["Mobile", data.phone],
+          ["Email", data.email],
+          ["Stay", property?.name ?? data.propertySlug],
+          ["Destination", property ? null : data.destinationSlug],
+          ["Check-in", data.checkIn && formatDate(data.checkIn)],
+          ["Check-out", data.checkOut && formatDate(data.checkOut)],
+          ["Guests", data.guests],
+          ["Reference", code],
+        ],
+        message: data.message,
+        guest: data,
+        refCode: code,
+        path: "/dashboard/enquiries",
+      }),
+    );
 
   if (hasDatabase()) {
     try {
@@ -105,6 +129,7 @@ export async function POST(request: Request) {
       });
       // Credits the enquiry to whatever brought this visitor in today. Not awaited.
       void recordHit(request.headers, { kind: "ENQUIRY", url: data.pageUrl ?? request.headers.get("referer") ?? "/" });
+      tellTeam();
       return NextResponse.json({ refCode: code });
     } catch (error) {
       console.error("[enquiry] database write failed, falling back to the log", { refCode: code, error });
@@ -134,6 +159,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
+  tellTeam();
   return NextResponse.json({ refCode: code });
 }
 

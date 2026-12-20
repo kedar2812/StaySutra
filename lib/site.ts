@@ -40,7 +40,7 @@ export function waMeUrl(number: string, message: string): string {
  * by a person, so they leave as "12 Oct 2026" — short, unambiguous, and it does
  * not put an American month-first date in front of an Indian host.
  */
-function waDate(iso: string): string {
+export function waDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
   return new Intl.DateTimeFormat("en-IN", {

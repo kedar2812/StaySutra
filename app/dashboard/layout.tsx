@@ -56,6 +56,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { href: "/dashboard/stories", label: "Stories", icon: "stories", group: "Website" },
     ...(can(user.role, "content.edit") ? [{ href: "/dashboard/studio", label: "Studio", icon: "camera", group: "Website" } satisfies NavItem] : []),
     ...(can(user.role, "users.manage") ? [{ href: "/dashboard/users", label: "Team", icon: "users", group: "Admin" } satisfies NavItem] : []),
+    { href: "/dashboard/settings", label: "Settings", icon: "settings", group: "Admin" },
   ];
 
   const palette: PaletteItem[] = [
@@ -63,6 +64,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ...(can(user.role, "property.edit") ? [{ label: "New property", href: "/dashboard/properties?new=1", icon: "plus" as const, group: "Create" }] : []),
     ...(can(user.role, "calendar.edit") ? [{ label: "Block dates", href: "/dashboard/calendar", icon: "calendar" as const, group: "Create" }] : []),
     ...(can(user.role, "media.edit") ? [{ label: "Upload photos", href: "/dashboard/media", icon: "imagePlus" as const, group: "Create" }] : []),
+    { label: "Change password", href: "/dashboard/settings", icon: "lock", group: "Account" },
     ...properties.map((p) => ({ label: p.name, hint: p.city, href: `/dashboard/properties/${p.id}`, icon: "properties" as const, group: "Properties" })),
     ...recent.map((e) => ({ label: e.name, hint: `${e.refCode} · ${e.phone}`, href: `/dashboard/enquiries?open=${e.id}`, icon: "inbox" as const, group: "Enquiries" })),
   ];

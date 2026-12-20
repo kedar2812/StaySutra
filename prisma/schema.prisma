@@ -114,7 +114,14 @@ model Property {
   minNights    Int?    @default(1)
 
   // Pricing — display only. There are no transactions in this contract.
-  startingPrice  Int?
+  /// Every night, or Monday to Thursday once the two below are set.
+  startingPrice   Int?
+  sundayPrice     Int?
+  /// Friday and Saturday nights.
+  weekendPrice    Int?
+  /// For each guest beyond priceGroupSize.
+  extraGuestFee   Int?
+  securityDeposit Int?
   /// What the price is: "From", "Weekends", "Weeknights". Defaults to "From".
   priceLabel     String?
   /// The group the price is quoted for, so the page can show the honest per-head figure.

@@ -88,6 +88,11 @@ export async function destroySession() {
   jar.delete({ name: TEAM_COOKIE, path: "/", domain: teamCookieDomain() });
 }
 
+/** The row behind this browser's session, so "everywhere else" can leave it alone. */
+export async function currentSessionId(): Promise<string> {
+  return sha256((await cookies()).get(SESSION_COOKIE)?.value ?? "");
+}
+
 export type SessionUser = { id: string; email: string; name: string; role: Role };
 
 /** The signed-in user for this request, or null. Cached per request. */
