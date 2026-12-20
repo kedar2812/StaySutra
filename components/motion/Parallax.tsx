@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { m, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 
 /**
  * Hero image and destination tiles only, 8% travel maximum, transform-only.
@@ -29,7 +29,7 @@ export function Parallax({
 
   return (
     <div ref={ref} className={className} style={{ overflow: "hidden" }}>
-      <motion.div
+      <m.div
         style={{
           y: reduced ? 0 : y,
           height: reduced ? "100%" : `${100 + travel * 2}%`,
@@ -38,7 +38,7 @@ export function Parallax({
         }}
       >
         {children}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

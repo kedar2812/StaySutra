@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Button, ButtonLink } from "@/components/primitives/Button";
 import { Field, TextArea } from "@/components/primitives/Field";
 import { Icon } from "@/components/primitives/Icon";
@@ -48,15 +48,15 @@ export function ReviewForm({ token, guestName, property }: { token: string; gues
 
   if (done)
     return (
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.6 }} className="flex flex-col items-center py-10 text-center">
-        <motion.span
+      <m.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.6 }} className="flex flex-col items-center py-10 text-center">
+        <m.span
           initial={reduced ? false : { scale: 0.3, rotate: -40 }}
           animate={{ scale: 1, rotate: 0 }}
           transition={{ type: "spring", bounce: 0.5, duration: 0.7 }}
           className="grid size-20 place-items-center rounded-full bg-gold-500 text-gold-ink shadow-[0_0_60px_-10px_rgb(233_185_60/0.7)]"
         >
           <Icon name="heart" size={34} className="fill-current" />
-        </motion.span>
+        </m.span>
         <h2 className="t-display-m mt-8">Thank you, {v.authorName.split(" ")[0]}.</h2>
         <p className="t-lede mt-4 max-w-[42ch]">Your review of {property.name} is with us. It goes on the website once someone from StaySutra has read it — usually within a day.</p>
         <div className="mt-10 flex flex-wrap justify-center gap-3">
@@ -65,7 +65,7 @@ export function ReviewForm({ token, guestName, property }: { token: string; gues
             Plan the next one
           </ButtonLink>
         </div>
-      </motion.div>
+      </m.div>
     );
 
   return (
@@ -76,7 +76,7 @@ export function ReviewForm({ token, guestName, property }: { token: string; gues
           {[1, 2, 3, 4, 5].map((n) => {
             const lit = n <= shown;
             return (
-              <motion.button
+              <m.button
                 key={n}
                 type="button"
                 role="radio"
@@ -93,14 +93,14 @@ export function ReviewForm({ token, guestName, property }: { token: string; gues
                 className="press grid size-12 place-items-center rounded-full sm:size-14"
               >
                 <Icon name="star" size={34} className={cn("transition-colors duration-200", lit ? "fill-gold-500 text-gold-500 drop-shadow-[0_0_12px_rgb(233_185_60/0.55)]" : "text-text-dim")} />
-              </motion.button>
+              </m.button>
             );
           })}
           <AnimatePresence mode="wait">
             {shown > 0 && (
-              <motion.span key={shown} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="ml-3 font-display text-lg text-text-hi" style={{ fontWeight: 700 }}>
+              <m.span key={shown} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="ml-3 font-display text-lg text-text-hi" style={{ fontWeight: 700 }}>
                 {WORDS[shown]}
-              </motion.span>
+              </m.span>
             )}
           </AnimatePresence>
         </div>

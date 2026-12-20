@@ -12,7 +12,7 @@ import { breadcrumbSchema, pageMeta } from "@/lib/seo";
 import { brand } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "About",
+  title: "About India’s rider-friendly stay network",
   description:
     "India's rider-friendly stay network. Why we only list places that work at the end of a long ride, and what we ask before a property goes up.",
   path: "/about",

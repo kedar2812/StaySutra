@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Frame } from "@/components/primitives/Frame";
 import { Icon } from "@/components/primitives/Icon";
 import { nearestSnap, project, spring, VelocityTracker } from "@/lib/motion";
@@ -199,7 +199,7 @@ function Lightbox({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           role="dialog"
           aria-modal="true"
           aria-label={`${name} — photo gallery`}
@@ -225,7 +225,7 @@ function Lightbox({
             </button>
           </div>
 
-          <motion.div
+          <m.div
             className="flex min-h-0 flex-1 items-center px-4 pb-6"
             initial={reduced ? false : { scale: 0.96 }}
             animate={{ scale: 1 }}
@@ -272,7 +272,7 @@ function Lightbox({
                 </div>
               ))}
             </div>
-          </motion.div>
+          </m.div>
 
           <div
             className={cn(
@@ -299,7 +299,7 @@ function Lightbox({
               <Icon name="arrowRight" size={18} />
             </button>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

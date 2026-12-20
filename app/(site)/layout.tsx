@@ -4,6 +4,7 @@ import { Footer } from "@/components/site/Footer";
 import { ConnectionNotice } from "@/components/site/ConnectionNotice";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
 import { Icon } from "@/components/primitives/Icon";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { JsonLd } from "@/components/site/JsonLd";
 import { SiteAnalytics } from "@/components/site/SiteAnalytics";
@@ -23,7 +24,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const announcement = site.settings.announcement;
 
   return (
-    <>
+    <MotionProvider>
       <SmoothScroll />
       {announcement.enabled && announcement.text && (
         <AnnouncementBar text={announcement.text} href={announcement.href} />
@@ -37,7 +38,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <div className="grain-fixed" aria-hidden />
       <JsonLd data={[organizationSchema(site.settings), websiteSchema()]} />
       <SiteAnalytics />
-    </>
+    </MotionProvider>
   );
 }
 

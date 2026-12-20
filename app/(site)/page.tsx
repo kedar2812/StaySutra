@@ -16,7 +16,7 @@ import { priceLine } from "@/lib/pricing";
 export const metadata: Metadata = pageMeta({
   title: "Curated stays across Maharashtra and Goa",
   description:
-    "Handpicked villas, farmhouses, resorts and homestays — with secure bike parking, late check-in and hosts who ride. Lonavala, Karjat, Alibaug, Pune, Mumbai and Goa.",
+    "Handpicked villas, farmhouses and homestays with secure bike parking and late check-in. Karjat, Lonavala, Alibaug, Pune, Mumbai and Goa.",
   path: "/",
 });
 

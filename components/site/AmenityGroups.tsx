@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import { Icon, iconFor } from "@/components/primitives/Icon";
-import { spring } from "@/lib/motion";
 import type { ManagedItem } from "@/lib/types";
 
 /**
@@ -11,7 +9,6 @@ import type { ManagedItem } from "@/lib/types";
  * not an `auto` guess that jumps. DPR §7.6 (6)
  */
 export function AmenityGroups({ items, initial = 8 }: { items: ManagedItem[]; initial?: number }) {
-  const reduced = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
   const hidden = items.length - initial;
 
@@ -32,11 +29,7 @@ export function AmenityGroups({ items, initial = 8 }: { items: ManagedItem[]; in
 
   return (
     <div>
-      <motion.div
-        layout={reduced ? false : true}
-        transition={spring.ui}
-        className="grid gap-x-10 gap-y-8 sm:grid-cols-2"
-      >
+      <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
         {Object.entries(visibleGroups).map(([group, list]) => (
           <div key={group}>
             <h3 className="t-caption uppercase tracking-[0.16em] text-text-hi">{group}</h3>
@@ -57,7 +50,7 @@ export function AmenityGroups({ items, initial = 8 }: { items: ManagedItem[]; in
             </ul>
           </div>
         ))}
-      </motion.div>
+      </div>
 
       {hidden > 0 && (
         <button

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Wordmark } from "./Wordmark";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Icon } from "@/components/primitives/Icon";
@@ -200,7 +200,7 @@ function Route({ pathname, reduced }: { pathname: string; reduced: boolean }) {
                 className="press-sm relative flex flex-col items-center gap-1.5 px-2.5 py-2.5 xl:px-3.5"
               >
                 <span aria-hidden className="grid h-2.5 place-items-center">
-                  <motion.span
+                  <m.span
                     className={cn(
                       "block rounded-pill border",
                       active
@@ -293,7 +293,7 @@ function MobileNav({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[60] bg-ink-900/60 lg:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -304,7 +304,7 @@ function MobileNav({
           />
 
           {/* Slides in from the right, dismisses to the right. DPR §4.5 */}
-          <motion.div
+          <m.div
             ref={panel}
             role="dialog"
             aria-modal="true"
@@ -341,7 +341,7 @@ function MobileNav({
                 {nav.map((item, i) => {
                   const active = isActive(pathname, item.href);
                   return (
-                    <motion.li
+                    <m.li
                       key={item.href}
                       initial={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
                       animate={{ opacity: 1, x: 0 }}
@@ -373,7 +373,7 @@ function MobileNav({
                         </span>
                         <Icon name="chevronRight" size={16} className="text-text-low" />
                       </Link>
-                    </motion.li>
+                    </m.li>
                   );
                 })}
               </ul>
@@ -395,7 +395,7 @@ function MobileNav({
                 List your property
               </ButtonLink>
             </div>
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

@@ -11,10 +11,11 @@ import { Icon } from "@/components/primitives/Icon";
 import { Rule } from "@/components/primitives/Rule";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Reveal } from "@/components/motion/Reveal";
+import { TrackView } from "@/components/site/TrackView";
 import { Parallax } from "@/components/motion/Parallax";
 import { getContent } from "@/lib/content";
 import { parseProse } from "@/lib/prose";
-import { articleSchema, breadcrumbSchema, pageMeta } from "@/lib/seo";
+import { articleSchema, breadcrumbSchema, storyMeta } from "@/lib/seo";
 import { canonical } from "@/lib/site";
 import { formatDate } from "@/lib/utils";
 
@@ -27,16 +28,7 @@ export async function generateMetadata({
   const s = (await getContent()).getStory(slug);
   if (!s) return {};
 
-  return {
-    ...pageMeta({ title: s.title, description: s.excerpt, path: `/stories/${s.slug}` }),
-    openGraph: {
-      type: "article",
-      url: canonical(`/stories/${s.slug}`),
-      title: s.title,
-      description: s.excerpt,
-      publishedTime: s.publishedAt,
-    },
-  };
+  return storyMeta(s);
 }
 
 export default async function StoryPage({
@@ -251,6 +243,8 @@ export default async function StoryPage({
         </section>
       )}
 
+      {/* Twenty seconds in, they are reading it rather than glancing. */}
+      <TrackView event="story_read" params={{ story_slug: s.slug }} after={20_000} />
       <JsonLd data={[articleSchema(s), breadcrumbSchema(trail)]} />
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useMotionValueEvent, useScroll } from "motion/react";
+import { useMotionValueEvent, useScroll } from "framer-motion";
 import { Frame } from "@/components/primitives/Frame";
 import { Icon, iconFor } from "@/components/primitives/Icon";
 import { Rule } from "@/components/primitives/Rule";

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react";
+import { type HTMLMotionProps, m, useReducedMotion } from "framer-motion";
 import type { ElementType, ReactNode } from "react";
 import { crossFade, spring } from "@/lib/motion";
 
@@ -24,7 +24,7 @@ export function Reveal({
   className?: string;
 } & Omit<HTMLMotionProps<"div">, "as" | "children">) {
   const reduced = useReducedMotion();
-  const MotionTag = motion[as as "div"];
+  const MotionTag = m[as as "div"];
 
   return (
     <MotionTag

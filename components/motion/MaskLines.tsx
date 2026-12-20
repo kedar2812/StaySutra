@@ -1,51 +1,20 @@
-"use client";
-
-import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 /**
  * Per-line mask reveal — the one cinematic moment on the site, reserved for the
- * homepage hero headline. Under reduced motion it resolves to a static frame.
- * DPR §4.5
+ * homepage hero headline. CSS, not JavaScript: it starts with the first frame
+ * instead of waiting for the page's scripts, which on a phone is seconds.
+ * Reduced motion leaves the lines where they are. DPR §4.5
  */
-export function MaskLines({
-  lines,
-  className,
-  lineClassName,
-  stagger = 0.09,
-  delay = 0.15,
-}: {
-  lines: ReactNode[];
-  className?: string;
-  lineClassName?: string;
-  stagger?: number;
-  delay?: number;
-}) {
-  const reduced = useReducedMotion();
-
+export function MaskLines({ lines, className, lineClassName }: { lines: ReactNode[]; className?: string; lineClassName?: string }) {
   return (
     <span className={className}>
       {lines.map((line, i) => (
         <span key={i} className="block overflow-hidden pb-[0.06em]">
-          <motion.span
-            data-motion=""
-            className={lineClassName}
-            style={{ display: "block", willChange: "transform" }}
-            initial={reduced ? { opacity: 0 } : { y: "108%" }}
-            animate={reduced ? { opacity: 1 } : { y: "0%" }}
-            transition={
-              reduced
-                ? { duration: 0.2 }
-                : {
-                    type: "spring",
-                    bounce: 0,
-                    duration: 1,
-                    delay: delay + i * stagger,
-                  }
-            }
-          >
+          <span className={cn("enter-line block", lineClassName)} style={{ animationDelay: `${i * 0.09}s` }}>
             {line}
-          </motion.span>
+          </span>
         </span>
       ))}
     </span>

@@ -3,7 +3,7 @@
 import { connectionProblem } from "@/lib/connection";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { motion } from "motion/react";
+import { m } from "framer-motion";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, ButtonLink } from "@/components/primitives/Button";
 import { Field, Honeypot, TextArea } from "@/components/primitives/Field";
@@ -125,14 +125,14 @@ export function EnquiryForm({
           sending is when doubt sets in. So it lands with weight, and says
           exactly what happens next and when — in the order it will happen.
         */}
-        <motion.span
+        <m.span
           initial={{ scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", bounce: 0.35, duration: 0.5 }}
           className="mx-auto grid size-14 place-items-center rounded-full bg-gold-500 text-gold-ink"
         >
           <Icon name="check" size={26} />
-        </motion.span>
+        </m.span>
         <h3 className="t-heading mt-5">We have it.</h3>
         <p className="mt-3 text-[0.9375rem] leading-relaxed text-text-mid">
           Your reference is{" "}
@@ -147,7 +147,7 @@ export function EnquiryForm({
             ["Same day", "A written quote reaches you on WhatsApp."],
             ["Only then", "You decide. Nothing is paid until you say yes."],
           ].map(([when, what], i) => (
-            <motion.li
+            <m.li
               key={when}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
@@ -158,7 +158,7 @@ export function EnquiryForm({
                 {when}
               </span>
               <span className="leading-5 text-text-mid">{what}</span>
-            </motion.li>
+            </m.li>
           ))}
         </ol>
         <ButtonLink

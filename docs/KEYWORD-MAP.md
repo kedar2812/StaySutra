@@ -17,9 +17,9 @@ rankings — those come from content, links, reviews and time.
 
 | URL | Primary keyword | Secondary | Intent | Title shipped | Description shipped |
 |---|---|---|---|---|---|
-| `/` | rider friendly stays india | motorcycle friendly hotels, biker stays maharashtra | Navigational + broad commercial | Rider-friendly stays across the Sahyadris and the Konkan | Handpicked stays chosen for covered bike parking, late check-in and hosts who ride. Lonavala, Karjat, Alibaug, Pune, Mumbai and Goa. |
-| `/rider-friendly-stays` | rider friendly stays | bike parking hotels, motorcycle friendly accommodation | Commercial, high intent — **this is the page the brand argument lives on** | Rider-friendly stays | Covered bike parking, late check-in, a wash-down tap, tools on site and hosts who ride. What rider-friendly actually means, and every StaySutra property that earns it. |
-| `/stays` | villas farmhouses maharashtra | weekend stays near pune, group stays lonavala | Commercial, browsing | Explore stays | Every StaySutra property, filterable by destination, type, group size, price and rider facilities. Covered bike parking, late check-in, hosts who ride. |
+| `/` | rider friendly stays india | motorcycle friendly hotels, biker stays maharashtra | Navigational + broad commercial | Curated stays across Maharashtra and Goa | Handpicked villas, farmhouses and homestays with secure bike parking and late check-in. Karjat, Lonavala, Alibaug, Pune, Mumbai and Goa. |
+| `/rider-friendly-stays` | rider friendly stays | bike parking hotels, motorcycle friendly accommodation | Commercial, high intent — **this is the page the brand argument lives on** | Rider-friendly stays | Covered bike parking, late check-in, a wash-down tap, tools on site and hosts who ride. What rider-friendly means, and every stay that earns it. |
+| `/stays` | villas farmhouses maharashtra | weekend stays near pune, group stays lonavala | Commercial, browsing | Villas, farmhouses and homestays to book | Every StaySutra property, filterable by destination, type, group size, price and rider facilities. Covered bike parking, late check-in, hosts who ride. |
 | `/list-your-property` | list property with staysutra | property management villas, list farmhouse for rent | Commercial, owner side | List your property | Turn your villa, farmhouse or resort into a professionally managed stay. Photography, marketing, revenue management and end-to-end guest communication. |
 
 `/rider-friendly-stays` gets its own keyword target and the most design attention

@@ -9,9 +9,9 @@ import { waMessage, whatsappLink } from "@/lib/site";
 import { getContent } from "@/lib/content";
 
 export const metadata: Metadata = pageMeta({
-  title: "Contact",
+  title: "Contact us on WhatsApp, phone or email",
   description:
-    "WhatsApp, email or phone. We reply the same day — usually within a few hours.",
+    "Ask about dates, prices or a property you own. Message StaySutra on WhatsApp, call or email, and a person replies the same day.",
   path: "/contact",
 });
 

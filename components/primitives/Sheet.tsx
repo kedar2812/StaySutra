@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Icon } from "./Icon";
 import { nearestSnap, project, rubberband, spring, VelocityTracker } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -106,7 +106,7 @@ export function Sheet({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             className="fixed inset-0 z-[70] bg-ink-900/70"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -116,7 +116,7 @@ export function Sheet({
             aria-hidden
           />
 
-          <motion.div
+          <m.div
             ref={panel}
             role="dialog"
             aria-modal="true"
@@ -172,7 +172,7 @@ export function Sheet({
                 {footer}
               </div>
             )}
-          </motion.div>
+          </m.div>
         </>
       )}
     </AnimatePresence>

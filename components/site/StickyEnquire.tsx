@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "framer-motion";
 import { Icon } from "@/components/primitives/Icon";
 import { CheckAvailability } from "./CheckAvailability";
 import { spring } from "@/lib/motion";
@@ -83,7 +83,7 @@ export function StickyEnquire({
 
   return (
     <>
-      <motion.aside
+      <m.aside
         aria-label="Check availability for this stay"
         className="glass sticky top-[calc(var(--header-h)+1.5rem)] hidden self-start rounded-surface p-6 lg:block"
         initial={reduced ? { opacity: 0 } : { opacity: 0, y: 20 }}
@@ -105,10 +105,10 @@ export function StickyEnquire({
             Send an enquiry instead
           </Link>
         </p>
-      </motion.aside>
+      </m.aside>
 
       {/* Mobile CTA bar */}
-      <motion.div
+      <m.div
         data-sticky-bar=""
         className="glass fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 lg:hidden"
         initial={reduced ? { opacity: 0 } : { y: "110%" }}
@@ -153,7 +153,7 @@ export function StickyEnquire({
             Check dates
           </a>
         </div>
-      </motion.div>
+      </m.div>
     </>
   );
 }

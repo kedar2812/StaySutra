@@ -843,3 +843,44 @@
   }
 }
 
+/* ==========================================================================
+   Entrances above the fold. Transform only, never opacity: whatever a visitor
+   came for is on screen in the first frame and then settles, rather than
+   staying invisible until the scripts have loaded. That wait was the page's
+   largest delay on a phone.
+   ========================================================================== */
+
+@keyframes enter-line {
+  from {
+    transform: translateY(108%);
+  }
+}
+@keyframes enter-rise {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes enter-settle {
+  from {
+    transform: scale(1.06);
+  }
+}
+.enter-line {
+  animation: enter-line 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.enter-rise {
+  animation: enter-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Larger screens only: scaling a full-screen photograph is real work for a phone, for six per cent of movement. */
+@media (min-width: 64rem) {
+  .enter-settle {
+    animation: enter-settle 1.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter-line,
+  .enter-rise,
+  .enter-settle {
+    animation: none;
+  }
+}

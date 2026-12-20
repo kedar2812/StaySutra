@@ -340,6 +340,7 @@ async function loadFromDatabase(): Promise<ContentData> {
   );
 
   const destinationViews: Destination[] = destinations.map((d) => ({
+    seo: { title: d.metaTitle, description: d.metaDescription, updatedAt: d.updatedAt.toISOString() },
     slug: d.slug,
     name: d.name,
     state: d.state,
@@ -370,6 +371,7 @@ async function loadFromDatabase(): Promise<ContentData> {
     const images = p.images.map((i) => toMediaRef(i.media, i.alt));
     return {
       id: p.id,
+      seo: { title: p.metaTitle, description: p.metaDescription, updatedAt: p.updatedAt.toISOString() },
       slug: p.slug,
       name: p.name,
       tagline: p.tagline ?? "",
@@ -463,6 +465,7 @@ async function loadFromDatabase(): Promise<ContentData> {
     destinations: destinationViews,
     properties: propertyViews,
     stories: stories.map((s) => ({
+      seo: { title: s.metaTitle, description: s.metaDescription, updatedAt: s.updatedAt.toISOString() },
       slug: s.slug,
       title: s.title,
       excerpt: s.excerpt,

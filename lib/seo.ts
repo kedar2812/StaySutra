@@ -15,13 +15,17 @@ export function pageMeta({
   description,
   path,
   noindex = false,
+  image,
 }: {
   title: string;
   description: string;
   path: string;
   noindex?: boolean;
+  /** The share picture. Without one, the site's own. */
+  image?: { url: string; alt: string };
 }): Metadata {
   const url = canonical(path);
+  const picture = { url: canonical(image?.url ?? "/og/page/home.jpg"), alt: image?.alt ?? `${brand.name}: stays across Maharashtra and Goa`, width: 1200, height: 630, type: "image/jpeg" };
   return {
     title,
     description,
@@ -34,13 +38,64 @@ export function pageMeta({
       description,
       siteName: brand.name,
       locale: "en_IN",
+      images: [picture],
     },
     twitter: {
       card: "summary_large_image",
+      images: [picture],
       title: `${title} · ${TITLE_SUFFIX}`,
       description,
     },
   };
+}
+
+/** Cuts on a whole word, to what Google shows before it adds its own dots. */
+const fit = (s: string, max = 155) => (s.length <= max ? s : `${s.slice(0, s.lastIndexOf(" ", max - 1)).replace(/[\s,;:.–—-]+$/, "")}…`);
+
+/** A version for a picture's address, so a changed card is not shown from an old cache. */
+const version = (...parts: unknown[]) => {
+  let h = 5381;
+  for (const ch of JSON.stringify(parts)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+};
+
+/** What the editor wrote in the dashboard wins; otherwise it is put together from the stay's own facts. */
+export function stayMeta(p: PropertyView): Metadata {
+  const said = (p.tagline ?? "").toLowerCase();
+  const draws = p.amenities
+    .map((a) => a.name.split("/")[0]!.trim().toLowerCase())
+    .filter((n) => /pool|lawn|garden|bonfire|barbecue|bbq|pet|view|river|beach/.test(n) && !n.split(" ").some((w) => w.length > 3 && said.includes(w)))
+    .slice(0, 2);
+  const facts = [
+    `Sleeps ${p.maxGuests}${p.bedrooms ? ` in ${p.bedrooms} ${p.bedrooms === 1 ? "bedroom" : "bedrooms"}` : ""}${draws.length ? `, with ${draws.join(" and ")}` : ""}.`,
+    ...(p.startingPrice ? [`From ₹${p.startingPrice.toLocaleString("en-IN")} a night.`] : []),
+  ];
+  const lead = p.tagline ? `${p.tagline.replace(/[.\s]+$/, "")}.` : `${p.category.name} in ${p.locality || p.city}, ${p.state}.`;
+  return pageMeta({
+    title: p.seo?.title || `${p.name} in ${p.destination.name}, sleeps ${p.maxGuests}`,
+    description: p.seo?.description || fit([lead, ...facts].join(" ")),
+    path: `/stays/${p.slug}`,
+    image: { url: `/og/stays/${p.slug}.jpg?v=${version(p.name, p.images[0]?.src, p.maxGuests, p.bedrooms, p.city)}`, alt: p.images[0]?.alt || p.name },
+  });
+}
+
+export function destinationMeta(d: Destination): Metadata {
+  return pageMeta({
+    title: d.seo?.title || `Rider-friendly stays in ${d.name}`,
+    description: d.seo?.description || fit(`${d.shortIntro} Stays, road notes and the best season to ride ${d.name}, ${d.state}.`),
+    path: `/destinations/${d.slug}`,
+    image: { url: `/og/destinations/${d.slug}.jpg?v=${version(d.name, d.hero?.src, d.tile?.src)}`, alt: `${d.name}, ${d.state}` },
+  });
+}
+
+export function storyMeta(s: Story): Metadata {
+  const meta = pageMeta({
+    title: s.seo?.title || s.title,
+    description: s.seo?.description || fit(s.excerpt),
+    path: `/stories/${s.slug}`,
+    image: { url: `/og/stories/${s.slug}.jpg?v=${version(s.title, s.cover?.src, s.readMinutes)}`, alt: s.title },
+  });
+  return { ...meta, openGraph: { ...meta.openGraph, type: "article", publishedTime: s.publishedAt } as Metadata["openGraph"] };
 }
 
 /* — JSON-LD. Typed helpers so content added in Phase 2 emits correct schema
@@ -51,10 +106,14 @@ type Json = Record<string, unknown>;
 export function organizationSchema(settings: SiteCopy["settings"]): Json {
   return {
     "@context": "https://schema.org",
-    "@type": "Organization",
+    "@type": ["Organization", "LocalBusiness"],
+    "@id": `${SITE_URL}/#organization`,
     name: brand.name,
     url: SITE_URL,
+    logo: canonical("/icon.png"),
+    image: canonical("/og/page/home.jpg"),
     description: brand.positioning,
+    areaServed: ["Maharashtra", "Goa"],
     email: settings.email,
     telephone: settings.phone,
     sameAs: [settings.instagram],
@@ -84,13 +143,16 @@ export function websiteSchema(): Json {
   };
 }
 
-export function lodgingSchema(p: PropertyView): Json {
+export function lodgingSchema(p: PropertyView, telephone: string): Json {
   const schema: Json = {
     "@context": "https://schema.org",
     "@type": "LodgingBusiness",
     name: p.name,
-    description: p.tagline,
+    description: p.description.split("\n\n")[0] || p.tagline,
     url: canonical(`/stays/${p.slug}`),
+    image: p.images.slice(0, 8).map((i) => canonical(i.src)),
+    telephone,
+    parentOrganization: { "@id": `${SITE_URL}/#organization` },
     address: {
       "@type": "PostalAddress",
       addressLocality: p.locality || p.city,
@@ -103,6 +165,10 @@ export function lodgingSchema(p: PropertyView): Json {
       value: true,
     })),
     numberOfRooms: p.bedrooms,
+    ...(p.checkInTime && { checkinTime: p.checkInTime }),
+    ...(p.checkOutTime && { checkoutTime: p.checkOutTime }),
+    // To about a kilometre, like the map on the page: the exact spot is for guests.
+    ...(p.latitude != null && p.longitude != null && { geo: { "@type": "GeoCoordinates", latitude: Number(p.latitude.toFixed(2)), longitude: Number(p.longitude.toFixed(2)) } }),
     petsAllowed: p.amenities.some((a) => a.slug === "pet-friendly"),
   };
 
@@ -143,6 +209,7 @@ export function destinationSchema(d: Destination): Json {
     name: d.name,
     description: d.shortIntro,
     url: canonical(`/destinations/${d.slug}`),
+    ...((d.hero ?? d.tile) && { image: canonical((d.hero ?? d.tile)!.src) }),
     address: {
       "@type": "PostalAddress",
       addressRegion: d.state,
@@ -159,8 +226,11 @@ export function articleSchema(s: Story): Json {
     description: s.excerpt,
     url: canonical(`/stories/${s.slug}`),
     datePublished: s.publishedAt,
+    dateModified: s.seo?.updatedAt ?? s.publishedAt,
+    ...(s.cover && { image: canonical(s.cover.src) }),
+    mainEntityOfPage: canonical(`/stories/${s.slug}`),
     author: { "@type": "Organization", name: s.authorName },
-    publisher: { "@type": "Organization", name: brand.name },
+    publisher: { "@id": `${SITE_URL}/#organization` },
   };
 }
 

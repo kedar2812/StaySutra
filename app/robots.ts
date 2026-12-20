@@ -23,7 +23,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/dashboard/", "/api/", "/uploads/"],
+        disallow: ["/dashboard", "/dashboard/", "/api/", "/uploads/", "/go/", "/review/"],
       },
     ],
     sitemap: canonical("/sitemap.xml"),

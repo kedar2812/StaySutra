@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Icon } from "@/components/primitives/Icon";
 import { cn } from "@/lib/utils";
 import type { PublicReview } from "@/lib/server/reviews";
@@ -104,7 +104,7 @@ export function StayReviews({ reviews, value, count }: { reviews: PublicReview[]
             <li key={s} className="flex items-center gap-3 text-[0.8125rem] text-text-low">
               <span className="w-3 tabular-nums">{s}</span>
               <span className="h-1.5 flex-1 overflow-hidden rounded-pill bg-[rgb(255_255_255/0.08)]">
-                <motion.span
+                <m.span
                   className="block h-full rounded-pill bg-gold-500"
                   initial={reduced ? false : { width: 0 }}
                   whileInView={{ width: `${reviews.length ? (n / reviews.length) * 100 : 0}%` }}
@@ -121,7 +121,7 @@ export function StayReviews({ reviews, value, count }: { reviews: PublicReview[]
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <AnimatePresence initial={false}>
           {shown.map((r, i) => (
-            <motion.div
+            <m.div
               key={r.id}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -129,7 +129,7 @@ export function StayReviews({ reviews, value, count }: { reviews: PublicReview[]
               transition={{ type: "spring", bounce: 0, duration: 0.6, delay: (i % 2) * 0.06 }}
             >
               <ReviewCard r={r} clamp />
-            </motion.div>
+            </m.div>
           ))}
         </AnimatePresence>
       </div>

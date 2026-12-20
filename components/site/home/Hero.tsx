@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Frame } from "@/components/primitives/Frame";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { m, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { MaskLines } from "@/components/motion/MaskLines";
 import { ButtonLink } from "@/components/primitives/Button";
 import { Icon, iconFor } from "@/components/primitives/Icon";
@@ -51,16 +51,11 @@ export function Hero({
       className="grain relative isolate flex min-h-[max(38rem,92svh)] flex-col justify-end overflow-hidden pb-16 pt-[calc(var(--header-h)+2rem)] lg:pb-24"
     >
       {/* Backdrop: scales down as the lines arrive, then parallaxes on scroll. */}
-      <motion.div
+      <m.div
         className="absolute inset-0 -z-10"
         style={{ y: reduced ? 0 : y, opacity: fade, willChange: "transform" }}
       >
-        <motion.div
-          className="h-[112%] w-full"
-          initial={reduced ? { scale: 1 } : { scale: 1.06 }}
-          animate={{ scale: 1 }}
-          transition={reduced ? { duration: 0 } : { duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-        >
+        <div className="enter-settle h-[112%] w-full">
           {/*
             Centre-anchored on purpose. A landscape photograph cropped into a
             phone-height hero and pinned to its bottom edge shows a hillside;
@@ -76,7 +71,7 @@ export function Hero({
             anchor="center"
             sizes="100vw"
           />
-        </motion.div>
+        </div>
         {/*
           Bottom, left and top scrims — each one where type sits, and nowhere
           else. There used to be a flat 30% tint over the whole frame as well,
@@ -86,18 +81,10 @@ export function Hero({
         <div className="absolute inset-0 scrim-b" />
         <div className="absolute inset-0 scrim-l opacity-90 lg:opacity-[0.85]" />
         <div className="absolute inset-0 scrim-t" />
-      </motion.div>
+      </m.div>
 
       <div className="shell relative w-full">
-        <motion.p
-          data-motion=""
-          className="t-overline"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.05 }}
-        >
-          {hero.eyebrow}
-        </motion.p>
+        <p className="t-overline">{hero.eyebrow}</p>
 
         {/*
           The type is allowed to run past the container on large screens — this
@@ -119,22 +106,10 @@ export function Hero({
 
         <div className="xl:flex xl:items-end xl:justify-between xl:gap-12">
           <div className="min-w-0">
-          <motion.p
-            data-motion=""
-            className="t-lede mt-7 max-w-[52ch]"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-          >
-            {hero.lede}
-          </motion.p>
+          <p className="enter-rise t-lede mt-7 max-w-[52ch]">{hero.lede}</p>
 
-          <motion.div
-            data-motion=""
-            className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center [&>a]:w-full sm:[&>a]:w-auto"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.6 }}
+          <div
+            className="enter-rise mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center [&>a]:w-full sm:[&>a]:w-auto"
           >
             <ButtonLink href={hero.primaryCta.href} size="lg" icon="arrowRight">
               {hero.primaryCta.label}
@@ -148,7 +123,7 @@ export function Hero({
             >
               {hero.secondaryCta.label}
             </ButtonLink>
-          </motion.div>
+          </div>
           </div>
           {stay && (
             /*
@@ -156,7 +131,7 @@ export function Hero({
               not a manifesto. It materialises — blur and scale together — after
               the headline has landed, and only where the photograph has room.
             */
-            <motion.div
+            <m.div
               data-motion=""
               className="hidden w-[19rem] shrink-0 xl:block"
               initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, filter: "blur(10px)" }}
@@ -194,17 +169,13 @@ export function Hero({
                   />
                 </div>
               </Link>
-            </motion.div>
+            </m.div>
           )}
         </div>
 
         {/* Trust strip — one hairline-separated row. Not four boxed cards. */}
-        <motion.ul
-          data-motion=""
+        <ul
           className="mt-14 grid grid-cols-2 border-t border-[color:var(--hairline)] lg:grid-cols-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.75 }}
         >
           {hero.trust.map((item, i) => (
             <li
@@ -228,7 +199,7 @@ export function Hero({
               </span>
             </li>
           ))}
-        </motion.ul>
+        </ul>
       </div>
     </section>
   );

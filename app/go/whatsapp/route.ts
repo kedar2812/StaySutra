@@ -13,7 +13,9 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const text = new URL(request.url).searchParams.get("text")?.slice(0, 1500) ?? "";
   // Counted for Dashboard → Analytics, against the page the tap came from. Not awaited.
-  if (rateLimit(`wa:${clientIp(request.headers)}`, 60, 60_000)) void recordHit(request.headers, { kind: "WHATSAPP", url: request.headers.get("referer") ?? "/" });
+  // Only a person following the link counts: not the browser or the router fetching it in advance.
+  const followed = (request.headers.get("sec-fetch-mode") ?? "navigate") === "navigate" && !/prefetch/.test(request.headers.get("sec-purpose") ?? "") && !request.headers.has("rsc");
+  if (followed && rateLimit(`wa:${clientIp(request.headers)}`, 60, 60_000)) void recordHit(request.headers, { kind: "WHATSAPP", url: request.headers.get("referer") ?? "/" });
   const { site } = await getContent();
   const number = site.settings.whatsappNumber || WHATSAPP_NUMBER;
   return NextResponse.redirect(waMeUrl(number, text), 302);

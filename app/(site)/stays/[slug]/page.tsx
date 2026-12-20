@@ -5,13 +5,14 @@ import { Gallery } from "@/components/site/Gallery";
 import { StickyEnquire } from "@/components/site/StickyEnquire";
 import { CheckAvailability } from "@/components/site/CheckAvailability";
 import { AmenityGroups } from "@/components/site/AmenityGroups";
-import { EnquiryForm } from "@/components/site/EnquiryForm";
+import { LazyEnquiryForm } from "@/components/site/LazyEnquiryForm";
 import { PropertyCard } from "@/components/site/PropertyCard";
 import { SaveControl } from "@/components/site/SaveControl";
 import { Breadcrumbs } from "@/components/site/PageHero";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
 import { JsonLd } from "@/components/site/JsonLd";
 import { PropertyMap } from "@/components/site/PropertyMap";
+import { TrackView } from "@/components/site/TrackView";
 import { StayVideos } from "@/components/site/StayVideos";
 import { Chip } from "@/components/primitives/Chip";
 import { Icon, iconFor } from "@/components/primitives/Icon";
@@ -25,7 +26,7 @@ import { stayVideos } from "@/lib/server/stay-videos";
 import { getBlockedRanges, getCalendarStatus } from "@/lib/server/calendar";
 import { db, hasDatabase } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
-import { breadcrumbSchema, lodgingSchema, pageMeta, videoSchema } from "@/lib/seo";
+import { breadcrumbSchema, lodgingSchema, stayMeta, videoSchema } from "@/lib/seo";
 import { waMessage, whatsappLink } from "@/lib/site";
 import { clockTime, plural } from "@/lib/utils";
 import { nightRates, priceExtras, priceLine } from "@/lib/pricing";
@@ -42,13 +43,7 @@ export async function generateMetadata({
   const p = (await getContent()).getProperty(slug);
   if (!p) return {};
 
-  return pageMeta({
-    title: `${p.name}, ${p.destination.name}`,
-    description:
-      p.tagline ||
-      `${p.category.name} in ${p.locality || p.city}, ${p.state}. Sleeps ${p.maxGuests}.`,
-    path: `/stays/${p.slug}`,
-  });
+  return stayMeta(p);
 }
 
 /**
@@ -583,7 +578,7 @@ export default async function PropertyPage({
             </a>
           </div>
           <div className="max-w-xl">
-            <EnquiryForm source="PROPERTY" propertySlug={p.slug} waMessage={wa} withDates blocked={blocked} />
+            <LazyEnquiryForm source="PROPERTY" propertySlug={p.slug} waMessage={wa} withDates blocked={blocked} />
           </div>
         </div>
       </section>
@@ -624,7 +619,8 @@ export default async function PropertyPage({
 
       <WhatsAppFloat message={wa} source={`property:${p.slug}`} desktopOnly />
 
-      <JsonLd data={[lodgingSchema(p), breadcrumbSchema(trail), ...videos.map((v) => videoSchema(p, v))]} />
+      <TrackView event="property_view" params={{ property_slug: p.slug, destination: p.destination.slug }} />
+      <JsonLd data={[lodgingSchema(p, settings.phone), breadcrumbSchema(trail), ...videos.map((v) => videoSchema(p, v))]} />
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import { registerLenis } from "@/lib/scroll-lock";
 
 /**
@@ -32,9 +32,13 @@ export function SmoothScroll() {
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
+    let gone = false;
 
-    const start = () => {
-      if (lenis.current || query.matches) return;
+    const start = async () => {
+      // It smooths a mouse wheel. A finger already scrolls smoothly, so phones skip the download.
+      if (lenis.current || query.matches || !window.matchMedia("(pointer: fine)").matches) return;
+      const { default: Lenis } = await import("lenis");
+      if (gone || lenis.current || query.matches) return;
       lenis.current = new Lenis({
         lerp: 0.09,
         duration: 1.1,
@@ -58,12 +62,13 @@ export function SmoothScroll() {
     };
 
     if (query.matches) stop();
-    else start();
+    else void start();
 
-    const onChange = () => (query.matches ? stop() : start());
+    const onChange = () => (query.matches ? stop() : void start());
     query.addEventListener("change", onChange);
 
     return () => {
+      gone = true;
       query.removeEventListener("change", onChange);
       stop();
     };

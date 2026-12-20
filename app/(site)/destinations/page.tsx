@@ -8,7 +8,7 @@ import { breadcrumbSchema, pageMeta } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = pageMeta({
-  title: "Destinations",
+  title: "Destinations in Maharashtra and Goa",
   description:
     "Lonavala, Karjat, Alibaug, Pune, Mumbai and Goa — where StaySutra has stays, what the roads are like, and when to ride them.",
   path: "/destinations",

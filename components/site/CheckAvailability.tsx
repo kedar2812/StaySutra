@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { nextFreeWeekend, nightsBetween, shortDay } from "@/lib/calendar/dates";
 import { spring } from "@/lib/motion";
@@ -161,7 +161,7 @@ export function CheckAvailability({
 
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <m.div
             key="calendar"
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
@@ -199,7 +199,7 @@ export function CheckAvailability({
                 </button>
               )}
             </div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 

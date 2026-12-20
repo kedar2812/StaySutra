@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/primitives/Button";
 import { Checkbox, Field, Honeypot, Select, TextArea } from "@/components/primitives/Field";
 import { Chip } from "@/components/primitives/Chip";
@@ -363,7 +363,7 @@ function OwnerFormSteps() {
 
       <div className="relative mt-10 overflow-hidden">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={step}
             initial={reduced ? { opacity: 0 } : { opacity: 0, x: 24 }}
             animate={{ opacity: 1, x: 0 }}
@@ -393,7 +393,7 @@ function OwnerFormSteps() {
                 onEdit={go}
               />
             )}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 

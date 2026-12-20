@@ -10,7 +10,7 @@ import { breadcrumbSchema, pageMeta } from "@/lib/seo";
 import { getContent, filterOptions } from "@/lib/content";
 
 export const metadata: Metadata = pageMeta({
-  title: "Explore stays",
+  title: "Villas, farmhouses and homestays to book",
   description:
     "Every StaySutra property, filterable by destination, type, group size, price and rider facilities. Covered bike parking, late check-in, hosts who ride.",
   path: "/stays",

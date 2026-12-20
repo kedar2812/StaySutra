@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Icon } from "@/components/primitives/Icon";
 import {
   addDays,
@@ -96,7 +96,7 @@ export function AvailabilityCalendar({
 
         <div className="overflow-hidden">
           <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-            <motion.div
+            <m.div
               key={cursor}
               custom={direction}
               variants={{
@@ -127,7 +127,7 @@ export function AvailabilityCalendar({
                   onHover={setHover}
                 />
               ))}
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       </div>

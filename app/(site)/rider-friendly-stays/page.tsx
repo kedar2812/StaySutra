@@ -13,7 +13,7 @@ import { breadcrumbSchema, pageMeta } from "@/lib/seo";
 export const metadata: Metadata = pageMeta({
   title: "Rider-friendly stays",
   description:
-    "Covered bike parking, late check-in, a wash-down tap, tools on site and hosts who ride. What rider-friendly actually means, and every StaySutra property that earns it.",
+    "Covered bike parking, late check-in, a wash-down tap, tools on site and hosts who ride. What rider-friendly means, and every stay that earns it.",
   path: "/rider-friendly-stays",
 });
 

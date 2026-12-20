@@ -227,7 +227,7 @@ packages. Listed so nothing looks finished that is not.
 | sharp re-encode | Not running. Required to strip EXIF and any embedded payload | P1-12 |
 | GA4 | Loads only when `NEXT_PUBLIC_GA4_ID` is set. All eight §8.5 events are wired at their call sites | P1-14, on the client's Google account |
 | Search Console | Needs DNS TXT verification on the client's account | P1-14 |
-| Dynamic OG images | Static metadata is correct on every route; `next/og` route pending the logo vector (item 5) | P1-14 |
+| Dynamic OG images | Done: `/og/stays/<slug>.jpg`, drawn in `lib/server/og.tsx` | Closed |
 
 ---
 

@@ -64,7 +64,8 @@ export function ButtonLink({
   ...rest
 }: Common & ComponentProps<typeof Link>) {
   return (
-    <Link className={cn(base, variants[variant], sizes[size], className)} {...rest}>
+    // Next.js fetches links ahead of time; /go/ links count a tap and leave the site, so never those.
+    <Link className={cn(base, variants[variant], sizes[size], className)} prefetch={String(rest.href).startsWith("/go/") ? false : undefined} {...rest}>
       {icon && !iconAfter && <Icon name={icon} size={16} />}
       {children}
       {icon && iconAfter && <Icon name={icon} size={16} />}

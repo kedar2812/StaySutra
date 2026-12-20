@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Frame } from "@/components/primitives/Frame";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { ButtonLink } from "@/components/primitives/Button";
@@ -17,7 +18,7 @@ export default async function NotFound() {
   const c = await getContent();
   const destinations = c.destinations;
   return (
-    <>
+    <MotionProvider>
       <Header />
       <main id="main">
         <section className="grain relative isolate flex min-h-[80svh] items-center overflow-hidden pt-[calc(var(--header-h)+3rem)] pb-20">
@@ -85,6 +86,6 @@ export default async function NotFound() {
         </section>
       </main>
       <Footer />
-    </>
+    </MotionProvider>
   );
 }

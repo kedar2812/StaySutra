@@ -15,7 +15,7 @@ import { Rule } from "@/components/primitives/Rule";
 import { ButtonLink, TextLink } from "@/components/primitives/Button";
 import { Reveal } from "@/components/motion/Reveal";
 import { getContent } from "@/lib/content";
-import { breadcrumbSchema, destinationSchema, pageMeta } from "@/lib/seo";
+import { breadcrumbSchema, destinationSchema, destinationMeta } from "@/lib/seo";
 import { waMessage } from "@/lib/site";
 import { formatDate } from "@/lib/utils";
 import type { PlateMood, PlateScene } from "@/lib/plate";
@@ -29,11 +29,7 @@ export async function generateMetadata({
   const d = (await getContent()).getDestination(slug);
   if (!d) return {};
 
-  return pageMeta({
-    title: `Rider-friendly stays in ${d.name}`,
-    description: `${d.shortIntro} Stays, road notes and the best season to ride ${d.name}, ${d.state}.`,
-    path: `/destinations/${d.slug}`,
-  });
+  return destinationMeta(d);
 }
 
 /**

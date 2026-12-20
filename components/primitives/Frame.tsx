@@ -97,6 +97,7 @@ export function Frame({
             fill
             sizes={sizes}
             priority={priority}
+            fetchPriority={priority ? "high" : undefined}
             className={cn("object-cover", anchor === "bottom" && "object-bottom", imgClassName)}
           />
         </div>

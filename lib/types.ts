@@ -13,6 +13,7 @@ export interface Category {
 }
 
 export interface Destination {
+  seo?: SeoOverride;
   slug: string;
   name: string;
   state: string;
@@ -115,6 +116,7 @@ export interface PropertySeed {
 }
 
 export interface Story {
+  seo?: SeoOverride;
   slug: string;
   status?: "DRAFT" | "PUBLISHED";
   /** Rendered body. Seed stories read their markdown from content/stories. */
@@ -136,6 +138,7 @@ export interface PropertyView
   /** Database id, or the slug when running from the JSON seed. */
   id: string;
   sleeping: { room: string; beds: string }[];
+  seo?: SeoOverride;
   /** The gallery in order; the first image is the cover. Empty → generated plates. */
   images: MediaRef[];
   category: Category;
@@ -149,6 +152,13 @@ export interface PropertyView
    */
   ratingValue: number | null;
   ratingCount: number | null;
+}
+
+/** What an editor wrote for search results, and when the record last changed. */
+export interface SeoOverride {
+  title: string | null;
+  description: string | null;
+  updatedAt: string;
 }
 
 export interface StayVideo {
