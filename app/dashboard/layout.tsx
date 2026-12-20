@@ -4,6 +4,7 @@ import { ThemeRoot } from "@/components/admin/theme";
 import { dashboardPrefs } from "@/components/admin/theme-server";
 import { can, requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
+import "../dashboard.css";
 
 export const metadata: Metadata = {
   title: { default: "Dashboard", template: "%s · StaySutra Dashboard" },

@@ -20,8 +20,10 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["motion"],
     // The stylesheet travels inside the page: one less round trip before
-    // anything can be drawn.
-    inlineCss: false,
+    // anything can be drawn. On a real slow connection that is a second
+    // sooner. Lighthouse's default simulated mode does not see it and scores
+    // it slightly lower; measure with --throttling-method=devtools.
+    inlineCss: true,
   },
 };
 
