@@ -57,6 +57,7 @@ export function ArchivePanel({ rows }: { rows: Row[] }) {
                 <Button
                   size="sm"
                   variant="secondary"
+                  aria-label={`Restore ${r.title}`}
                   loading={busy === r.id}
                   onClick={async () => {
                     setBusy(r.id);
