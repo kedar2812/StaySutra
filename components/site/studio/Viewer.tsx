@@ -56,7 +56,7 @@ export function Viewer({ items, index, entryId, onIndex, onClose }: { items: Stu
   // The photograph's size at 100%: as large as fits, leaving room for the chrome.
   const pad = view.w < 640 ? 0 : 48;
   const availW = view.w - pad * 2;
-  const availH = view.h - (view.w < 640 ? 140 : 168);
+  const availH = view.h - (view.w < 640 ? 140 : 224);
   const fit = Math.min(availW / item.width, availH / item.height);
   const base = { w: Math.max(1, item.width * fit), h: Math.max(1, item.height * fit) };
 
@@ -407,15 +407,15 @@ export function Viewer({ items, index, entryId, onIndex, onClose }: { items: Stu
           </div>
         </div>
 
-        {/* Previous / next, on screens with room for them. */}
-        <div className={cn("absolute inset-y-0 left-3 hidden items-center sm:flex", chrome && index > 0 && "pointer-events-auto")}>
+        {/* Previous / next, on screens with room for them. Only as tall as the button: a full-height strip lies over Close. */}
+        <div className={cn("absolute left-3 top-1/2 hidden -translate-y-1/2 sm:block", chrome && "pointer-events-auto")}>
           {index > 0 && (
             <RoundButton label="Previous photograph" onClick={() => go(-1)} solid large>
               <Icon name="arrowLeft" size={20} />
             </RoundButton>
           )}
         </div>
-        <div className={cn("absolute inset-y-0 right-3 hidden items-center sm:flex", chrome && index < items.length - 1 && "pointer-events-auto")}>
+        <div className={cn("absolute right-3 top-1/2 hidden -translate-y-1/2 sm:block", chrome && "pointer-events-auto")}>
           {index < items.length - 1 && (
             <RoundButton label="Next photograph" onClick={() => go(1)} solid large>
               <Icon name="arrowRight" size={20} />
