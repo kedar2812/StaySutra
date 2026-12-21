@@ -2,7 +2,7 @@
 
 import Image, { type ImageProps } from "next/image";
 import Link from "next/link";
-import { forwardRef, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -102,6 +102,8 @@ export function SaveButton({
       return () => clearTimeout(t);
     }
     was.current = saving;
+    // Typing again while the tick is still showing: it is no longer saved.
+    if (dirty) setDone(false);
   }, [saving, dirty]);
 
   return (
@@ -148,6 +150,7 @@ export function ButtonLink({
   className,
   children,
   external,
+  download,
 }: {
   href: string;
   variant?: Variant;
@@ -156,17 +159,26 @@ export function ButtonLink({
   className?: string;
   children?: ReactNode;
   external?: boolean;
+  /** A file from the server: a plain link, so nothing tries to open it as a screen. */
+  download?: boolean;
 }) {
   const s = size === "sm" ? 14 : size === "lg" ? 18 : 16;
-  return (
-    <Link
-      href={href}
-      target={external ? "_blank" : undefined}
-      rel={external ? "noreferrer noopener" : undefined}
-      className={cn(base, VARIANT[variant], SIZE[size], className)}
-    >
+  const cls = cn(base, VARIANT[variant], SIZE[size], className);
+  const inner = (
+    <>
       {icon && <AdminIcon name={icon} size={s} strokeWidth={1.8} />}
       {children}
+    </>
+  );
+  if (download)
+    return (
+      <a href={href} download className={cls}>
+        {inner}
+      </a>
+    );
+  return (
+    <Link href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer noopener" : undefined} className={cls}>
+      {inner}
     </Link>
   );
 }
@@ -221,6 +233,15 @@ export function Spinner({ size = 16, className }: { size?: number; className?: s
 const control =
   "w-full rounded-[11px] bg-field text-body text-fg ring-1 ring-inset ring-line-2 transition-[box-shadow,background-color] duration-150 hover:ring-fill-3 focus:outline-none focus:ring-[1.5px] focus:ring-accent focus:shadow-[0_0_0_4px_color-mix(in_oklab,var(--d-accent)_22%,transparent)] disabled:opacity-50";
 
+/** Ties a label, and any error or hint, to whatever control sits inside the field. */
+const FieldCtx = createContext<{ label?: string; note?: string; invalid?: boolean }>({});
+
+function useField(rest: { "aria-label"?: string; "aria-labelledby"?: string }, invalid?: boolean) {
+  const f = useContext(FieldCtx);
+  const bad = invalid || f.invalid;
+  return { bad, aria: { "aria-invalid": bad || undefined, "aria-labelledby": rest["aria-label"] ? undefined : (rest["aria-labelledby"] ?? f.label), "aria-describedby": f.note } };
+}
+
 export function Field({
   label,
   hint,
@@ -244,12 +265,20 @@ export function Field({
 }) {
   const over = max !== undefined && count !== undefined && count > max;
   const near = max !== undefined && count !== undefined && count > max * 0.9;
+  const id = useId();
+  const noted = Boolean(error || hint);
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className={className}>
+    <div ref={box} className={className}>
       {(label || max !== undefined) && (
         <div className="mb-1.5 flex items-baseline justify-between gap-3 px-0.5">
           {label && (
-            <label htmlFor={htmlFor} className="text-subhead font-medium text-fg-2">
+            <label
+              id={`${id}l`}
+              htmlFor={htmlFor}
+              onClick={() => !htmlFor && box.current?.querySelector<HTMLElement>("input, textarea, select")?.focus()}
+              className="text-subhead font-medium text-fg-2"
+            >
               {label}
               {required && <span className="ml-0.5 text-accent-text" aria-hidden>*</span>}
             </label>
@@ -261,11 +290,12 @@ export function Field({
           )}
         </div>
       )}
-      {children}
+      <FieldCtx.Provider value={{ label: label ? `${id}l` : undefined, note: noted ? `${id}n` : undefined, invalid: Boolean(error) || undefined }}>{children}</FieldCtx.Provider>
       <AnimatePresence initial={false} mode="wait">
         {error ? (
           <motion.p
             key="e"
+            id={`${id}n`}
             initial={{ opacity: 0, y: -3 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
@@ -277,7 +307,7 @@ export function Field({
             {error}
           </motion.p>
         ) : hint ? (
-          <motion.p key="h" initial={false} className="mt-1.5 px-0.5 text-subhead leading-snug text-fg-3">
+          <motion.p key="h" id={`${id}n`} initial={false} className="mt-1.5 px-0.5 text-subhead leading-snug text-fg-3">
             {hint}
           </motion.p>
         ) : null}
@@ -288,14 +318,15 @@ export function Field({
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; leading?: ReactNode; trailing?: ReactNode }>(
   function Input({ className, invalid, leading, trailing, ...rest }, ref) {
+    const { bad, aria } = useField(rest, invalid);
     return (
       <div className="relative">
         {leading && <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-fg-3">{leading}</span>}
         <input
           ref={ref}
-          aria-invalid={invalid || undefined}
-          className={cn(control, "h-10 px-3.5", leading ? "pl-9" : undefined, trailing ? "pr-10" : undefined, invalid && "ring-neg focus:ring-neg", className)}
+          className={cn(control, "h-10 px-3.5", leading ? "pl-9" : undefined, trailing ? "pr-10" : undefined, bad && "ring-neg focus:ring-neg", className)}
           {...rest}
+          {...aria}
         />
         {trailing && <span className="absolute inset-y-0 right-2 flex items-center">{trailing}</span>}
       </div>
@@ -303,14 +334,39 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 );
 
+/**
+ * A whole number that can be emptied and retyped. It only reports real values
+ * within range, and puts the last good one back when left empty.
+ */
+export function NumberInput({ value, onChange, min = 0, max, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min" | "max"> & { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <Input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={text ?? value}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Math.round(Number(e.target.value));
+        if (e.target.value.trim() && Number.isFinite(n) && n >= min && (max === undefined || n <= max)) onChange(n);
+      }}
+      onBlur={() => setText(null)}
+      {...rest}
+    />
+  );
+}
+
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(
   function Textarea({ className, invalid, ...rest }, ref) {
+    const { bad, aria } = useField(rest, invalid);
     return (
       <textarea
         ref={ref}
-        aria-invalid={invalid || undefined}
-        className={cn(control, "min-h-[7rem] resize-y px-3.5 py-2.5 leading-relaxed", invalid && "ring-neg", className)}
+        className={cn(control, "min-h-[7rem] resize-y px-3.5 py-2.5 leading-relaxed", bad && "ring-neg", className)}
         {...rest}
+        {...aria}
       />
     );
   },
@@ -320,9 +376,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   { className, children, ...rest },
   ref,
 ) {
+  const { bad, aria } = useField(rest);
   return (
     <div className="relative">
-      <select ref={ref} className={cn(control, "h-10 cursor-pointer appearance-none pl-3.5 pr-9", className)} {...rest}>
+      <select ref={ref} className={cn(control, "h-10 cursor-pointer appearance-none pl-3.5 pr-9", bad && "ring-neg", className)} {...rest} {...aria}>
         {children}
       </select>
       <AdminIcon name="chevronDown" size={15} strokeWidth={2} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-fg-3" />
@@ -337,17 +394,20 @@ export function Switch({
   label,
   description,
   disabled,
+  bare,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label?: ReactNode;
   description?: ReactNode;
   disabled?: boolean;
+  /** Only the switch is drawn; the label is still read out. */
+  bare?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex items-start justify-between gap-4">
-      {(label || description) && (
+      {!bare && (label || description) && (
         <label htmlFor={id} className="min-w-0 cursor-pointer select-none">
           {label && <span className="block text-body text-fg">{label}</span>}
           {description && <span className="mt-0.5 block text-subhead leading-snug text-fg-3">{description}</span>}
@@ -358,6 +418,7 @@ export function Switch({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={bare && typeof label === "string" ? label : undefined}
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
@@ -570,7 +631,7 @@ export function Segmented<T extends string>({
 }: {
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: ReactNode; count?: number; icon?: AdminIconName }[];
+  options: { value: T; label: ReactNode; count?: number; icon?: AdminIconName; name?: string }[];
   id: string;
   className?: string;
   size?: "sm" | "md";
@@ -585,6 +646,8 @@ export function Segmented<T extends string>({
             type="button"
             role="tab"
             aria-selected={active}
+            aria-label={o.name}
+            title={o.name}
             onClick={() => onChange(o.value)}
             className={cn(
               "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors touch-manipulation",
@@ -794,7 +857,7 @@ export interface MenuItem {
 export function Menu({
   trigger,
   items,
-  align = "end",
+  align: wanted = "end",
   side = "bottom",
   width = 232,
 }: {
@@ -809,6 +872,14 @@ export function Menu({
   const btn = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  // Opens the other way when this side has no room, as next to the left edge of a phone.
+  const [flip, setFlip] = useState(false);
+  const align = flip ? (wanted === "end" ? "start" : "end") : wanted;
+  const toggle = () => {
+    const r = wrap.current?.getBoundingClientRect();
+    if (r) setFlip(wanted === "end" ? r.right - width < 8 : r.left + width > window.innerWidth - 8);
+    setOpen((o) => !o);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -838,7 +909,7 @@ export function Menu({
 
   return (
     <div ref={wrap} className="relative">
-      {trigger({ open, toggle: () => setOpen((o) => !o), ref: btn })}
+      {trigger({ open, toggle, ref: btn })}
       <AnimatePresence>
         {open && (
           <motion.div

@@ -90,12 +90,15 @@ export function ReviewForm({ token, guestName, property }: { token: string; gues
                 whileTap={reduced ? undefined : { scale: 0.85 }}
                 animate={lit && !reduced ? { scale: [1, 1.18, 1] } : { scale: 1 }}
                 transition={{ duration: 0.35, delay: lit ? (n - 1) * 0.03 : 0 }}
-                className="press grid size-12 place-items-center rounded-full sm:size-14"
+                className="press grid size-12 shrink-0 place-items-center rounded-full sm:size-14"
               >
                 <Icon name="star" size={34} className={cn("transition-colors duration-200", lit ? "fill-gold-500 text-gold-500 drop-shadow-[0_0_12px_rgb(233_185_60/0.55)]" : "text-text-dim")} />
               </m.button>
             );
           })}
+        </div>
+        {/* Its own line, its height kept: beside the stars it moved them from under the finger, and the tap was lost. */}
+        <div className="mt-2 h-6">
           <AnimatePresence mode="wait">
             {shown > 0 && (
               <m.span key={shown} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="ml-3 font-display text-lg text-text-hi" style={{ fontWeight: 700 }}>

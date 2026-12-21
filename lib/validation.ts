@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanPhone, PHONE_HINT } from "./phone";
 
 /**
  * One schema per form, shared by the client and the server. Never validate twice
@@ -9,7 +10,8 @@ import { z } from "zod";
 const phone = z
   .string()
   .trim()
-  .regex(/^(\+?91[\s-]?)?[6-9]\d{9}$/, "Enter a 10-digit Indian mobile number");
+  .refine((v) => cleanPhone(v) !== null, PHONE_HINT)
+  .transform((v) => cleanPhone(v) ?? v);
 
 const name = z
   .string()
@@ -48,6 +50,8 @@ export const enquirySchema = z
   );
 
 export type EnquiryInput = z.infer<typeof enquirySchema>;
+/** As typed, before the schema tidies it. */
+export type EnquiryDraft = z.input<typeof enquirySchema>;
 
 export const contactSchema = z.object({
   name,
@@ -88,7 +92,7 @@ export const ownerStep2 = z.object({
 export const ownerStep4 = z.object({
   notes: z.string().trim().max(1200).optional().or(z.literal("")),
   consent: z.literal(true, {
-    errorMap: () => ({ message: "We need your agreement to the terms to continue" }),
+    error: "We need your agreement to the terms to continue",
   }),
 });
 

@@ -5,11 +5,13 @@ import { z } from "zod";
 import { authorize, can, logActivity } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { publishSite, run, UserError } from "@/lib/server/action";
+import { leaveRedirect } from "@/lib/server/redirects";
 
 const text = (max: number) => z.string().trim().max(max, `Keep it under ${max} characters`);
 const optText = (max: number) => text(max).transform((v) => v || null);
 const slugRe = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const km = z.number().min(0).max(2000, "That is too far away").nullable();
 const rupees = z.number().int().min(0).max(10_000_000).nullable();
 
 const propertySchema = z.object({
@@ -25,14 +27,25 @@ const propertySchema = z.object({
   addressLine: optText(200),
   locality: optText(80),
   city: text(80).min(2, "Which town or city?"),
-  state: text(80).min(2),
-  latitude: z.number().min(-90).max(90).nullable(),
-  longitude: z.number().min(-180).max(180).nullable(),
-  maxGuests: z.number().int().min(1).max(500),
+  state: text(80).min(2, "Which state?"),
+  latitude: z.number().min(-90, "Between -90 and 90").max(90, "Between -90 and 90").nullable(),
+  longitude: z.number().min(-180, "Between -180 and 180").max(180, "Between -180 and 180").nullable(),
+  maxGuests: z.number().int().min(1, "At least one guest").max(500),
   bedrooms: z.number().int().min(0).max(100),
   bathrooms: z.number().int().min(0).max(100),
   beds: z.number().int().min(0).max(200).nullable(),
-  sleeping: z.array(z.object({ room: text(40).min(1), beds: text(60).min(1) })).max(20),
+  sleeping: z
+    .array(z.object({ room: text(40), beds: text(60) }))
+    .max(20)
+    .transform((rows) => rows.filter((r) => r.room || r.beds)),
+  nearbyPlaces: z
+    .array(z.object({ title: text(80), type: text(40), distanceKm: km }))
+    .max(20)
+    .transform((rows) => rows.filter((r) => r.title)),
+  nearbyRoutes: z
+    .array(z.object({ title: text(80), note: text(200), distanceKm: km }))
+    .max(20)
+    .transform((rows) => rows.filter((r) => r.title)),
   checkInTime: z.string().regex(/^$|^\d{2}:\d{2}$/).transform((v) => v || null),
   checkOutTime: z.string().regex(/^$|^\d{2}:\d{2}$/).transform((v) => v || null),
   minNights: z.number().int().min(1).max(60),
@@ -47,7 +60,7 @@ const propertySchema = z.object({
   isRiderFriendly: z.boolean(),
   riderNote: optText(400),
   curatorNote: optText(600),
-  houseRules: z.array(text(160).min(1)).max(30),
+  houseRules: z.array(text(160)).max(30).transform((rows) => rows.filter(Boolean)),
   cancellationPolicy: optText(1200),
   amenityIds: z.array(z.string()),
   facilityIds: z.array(z.string()),
@@ -68,12 +81,7 @@ export async function saveProperty(input: PropertyInput) {
     await db.$transaction(async (tx) => {
       // A live URL must never silently break: a slug change leaves a 301 behind.
       if (before.slug !== p.slug && before.status === "PUBLISHED") {
-        await tx.slugRedirect.upsert({
-          where: { entity_fromSlug: { entity: "property", fromSlug: before.slug } },
-          create: { entity: "property", fromSlug: before.slug, toSlug: p.slug },
-          update: { toSlug: p.slug },
-        });
-        await tx.slugRedirect.updateMany({ where: { entity: "property", toSlug: before.slug }, data: { toSlug: p.slug } });
+        await leaveRedirect(tx, "property", before.slug, p.slug);
       }
 
       await tx.property.update({
@@ -130,6 +138,10 @@ export async function saveProperty(input: PropertyInput) {
         await tx.propertyFacility.createMany({ data: p.facilityIds.map((facilityId, sortOrder) => ({ propertyId: p.id, facilityId, sortOrder })) });
       if (p.experienceIds.length)
         await tx.propertyExperience.createMany({ data: p.experienceIds.map((experienceId, sortOrder) => ({ propertyId: p.id, experienceId, sortOrder })) });
+      await tx.nearbyPlace.deleteMany({ where: { propertyId: p.id } });
+      await tx.nearbyRoute.deleteMany({ where: { propertyId: p.id } });
+      await tx.nearbyPlace.createMany({ data: p.nearbyPlaces.map((r, sortOrder) => ({ propertyId: p.id, title: r.title, type: r.type || null, distanceKm: r.distanceKm, sortOrder })) });
+      await tx.nearbyRoute.createMany({ data: p.nearbyRoutes.map((r, sortOrder) => ({ propertyId: p.id, title: r.title, note: r.note || null, distanceKm: r.distanceKm, sortOrder })) });
       const seen = new Set<string>();
       const images = p.images.filter((i) => !seen.has(i.mediaId) && seen.add(i.mediaId));
       if (images.length)
@@ -148,13 +160,14 @@ export async function saveProperty(input: PropertyInput) {
 async function publishProblems(id: string): Promise<string[]> {
   const p = await db.property.findUniqueOrThrow({
     where: { id },
-    include: { _count: { select: { images: true } }, images: { select: { alt: true } } },
+    include: { _count: { select: { images: true } }, images: { select: { alt: true } }, destination: { select: { deletedAt: true, name: true } } },
   });
   const problems: string[] = [];
   if (!p._count.images) problems.push("Add at least one photo");
   if (p.images.some((i) => !i.alt.trim())) problems.push("Describe every photo (alt text)");
   if (p.description.trim().length < 40) problems.push("Write a description");
   if (!p.city) problems.push("Add the town or city");
+  if (p.destination.deletedAt) problems.push(`Pick another destination, ${p.destination.name} was removed`);
   if (!p.maxGuests) problems.push("Say how many guests it sleeps");
   return problems;
 }
@@ -170,6 +183,31 @@ export async function setPropertyStatus(id: string, status: "PUBLISHED" | "UNPUB
     await logActivity(user, `property.${status.toLowerCase()}`, "Property", id, `${user.name} ${status === "PUBLISHED" ? "published" : "took down"} ${p.name}`);
     publishSite();
     return status;
+  });
+}
+
+/** The same change to several stays at once. Ones that are not ready are left alone and named. */
+export async function bulkProperties(ids: string[], change: "publish" | "unpublish" | "feature" | "unfeature") {
+  return run(async () => {
+    const user = await authorize(change === "publish" || change === "unpublish" ? "property.publish" : "property.edit");
+    const rows = await db.property.findMany({ where: { id: { in: z.array(z.string()).min(1).max(200).parse(ids) }, deletedAt: null }, select: { id: true, name: true } });
+    const skipped: string[] = [];
+    let done = 0;
+    for (const p of rows) {
+      if (change === "publish" && (await publishProblems(p.id)).length) {
+        skipped.push(p.name);
+        continue;
+      }
+      await db.property.update({
+        where: { id: p.id },
+        data: change === "publish" ? { status: "PUBLISHED" } : change === "unpublish" ? { status: "UNPUBLISHED" } : { featured: change === "feature", featureOrder: change === "feature" ? 1 : null },
+      });
+      done++;
+    }
+    const did = { publish: "published", unpublish: "took down", feature: "featured", unfeature: "stopped featuring" }[change];
+    if (done) await logActivity(user, `property.bulk.${change}`, "Property", rows[0]!.id, `${user.name} ${did} ${done === 1 && rows.length === 1 ? rows[0]!.name : `${done} stays`}`);
+    publishSite();
+    return { done, skipped };
   });
 }
 
@@ -206,9 +244,9 @@ export async function duplicateProperty(id: string) {
   const user = await authorize("property.edit");
   const src = await db.property.findUniqueOrThrow({
     where: { id },
-    include: { amenities: true, facilities: true, experiences: true, images: true },
+    include: { amenities: true, facilities: true, experiences: true, images: true, nearbyRoutes: true, nearbyPlaces: true },
   });
-  const { id: _id, slug, createdAt: _c, updatedAt: _u, icalToken: _t, viewCount: _v, amenities, facilities, experiences, images, ratingValue: _r, ...rest } = src;
+  const { id: _id, slug, createdAt: _c, updatedAt: _u, icalToken: _t, viewCount: _v, amenities, facilities, experiences, images, nearbyRoutes, nearbyPlaces, ratingValue: _r, ratingCount: _rc, ...rest } = src;
   const copy = await db.property.create({
     data: {
       ...rest,
@@ -220,6 +258,8 @@ export async function duplicateProperty(id: string) {
       amenities: { create: amenities.map((a) => ({ amenityId: a.amenityId, sortOrder: a.sortOrder })) },
       facilities: { create: facilities.map((a) => ({ facilityId: a.facilityId, sortOrder: a.sortOrder })) },
       experiences: { create: experiences.map((a) => ({ experienceId: a.experienceId, sortOrder: a.sortOrder })) },
+      nearbyRoutes: { create: nearbyRoutes.map(({ title, distanceKm, note, sortOrder }) => ({ title, distanceKm, note, sortOrder })) },
+      nearbyPlaces: { create: nearbyPlaces.map(({ title, distanceKm, type, sortOrder }) => ({ title, distanceKm, type, sortOrder })) },
       images: { create: images.map((i) => ({ mediaId: i.mediaId, alt: i.alt, sortOrder: i.sortOrder, isCover: i.isCover })) },
     },
   });

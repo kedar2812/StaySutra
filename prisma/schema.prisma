@@ -590,10 +590,24 @@ model Story {
 
   category   StoryCategory? @relation(fields: [categoryId], references: [id])
   coverMedia Media?         @relation("StoryCover", fields: [coverMediaId], references: [id])
+  revisions  StoryRevision[]
 
   @@index([status, publishedAt])
   @@index([categoryId])
   @@index([deletedAt])
+}
+
+/// What a story said before an edit. The last ten are kept.
+model StoryRevision {
+  id        String   @id @default(cuid())
+  storyId   String
+  data      Json
+  savedBy   String?
+  createdAt DateTime @default(now())
+
+  story Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  @@index([storyId, createdAt])
 }
 
 model StoryCategory {

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react";
 import { AdminIcon } from "./icons";
-import { Spinner } from "./ui";
+import { Spinner, useMediaQuery } from "./ui";
+import { guarded, SheetForms } from "./unsaved";
 import { cn } from "@/lib/utils";
 
 /** Overlays render into the dashboard root, so they inherit its theme. */
@@ -12,6 +13,20 @@ export function usePortalTarget() {
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => setEl(document.getElementById("dash-portal") ?? document.body), []);
   return el;
+}
+
+/** Tab goes round the controls of an open dialog, never to the page behind it. */
+function trapTab(e: KeyboardEvent, panel: HTMLElement | null) {
+  if (e.key !== "Tab" || !panel) return;
+  const els = [...panel.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']")].filter((el) => el.checkVisibility());
+  const first = els[0];
+  const last = els.at(-1);
+  if (!first || !last) return;
+  const at = document.activeElement;
+  if (!panel.contains(at) || at === (e.shiftKey ? first : last) || at === panel) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
 }
 
 /**
@@ -45,26 +60,38 @@ export function Sheet({
   const drag = useDragControls();
   const panel = useRef<HTMLDivElement>(null);
   const target = usePortalTarget();
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [forms] = useState(() => new Set<symbol>());
+  // Every way a person can dismiss the sheet; a form inside with unsaved typing asks first.
+  const latest = useRef(onClose);
+  latest.current = onClose;
+  const dismiss = useCallback(() => guarded(() => latest.current(), forms), [forms]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      // Whatever is on top takes the key: a confirmation, or another sheet opened from this one.
+      if (document.querySelector("[role=alertdialog]") || [...document.querySelectorAll("[role=dialog]")].at(-1) !== panel.current) return;
+      if (e.key === "Escape" && !document.querySelector("[role=menu]")) dismiss();
+      else trapTab(e, panel.current);
+    };
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const back = document.activeElement as HTMLElement | null;
-    requestAnimationFrame(() => panel.current?.focus({ preventScroll: true }));
+    // Unless a box inside has already taken the cursor.
+    requestAnimationFrame(() => !panel.current?.contains(document.activeElement) && panel.current?.focus({ preventScroll: true }));
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
       back?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open, dismiss]);
 
   const onDragEnd = (_: unknown, info: PanInfo) => {
     // Apple's projection: where would the flick have come to rest?
     const projected = info.offset.y + ((info.velocity.y / 1000) * 0.998) / (1 - 0.998);
-    if (projected > 220) onClose();
+    if (projected > 220) dismiss();
   };
 
   if (!target) return null;
@@ -79,32 +106,36 @@ export function Sheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            onClick={onClose}
+            onClick={dismiss}
           />
 
-          {/* Desktop: from the right */}
+          <SheetForms.Provider value={forms}>
+          {wide ? (
+          /* Desktop: from the right */
           <motion.div
             ref={panel}
             tabIndex={-1}
             role="dialog"
             aria-modal
-            className="absolute inset-y-2.5 right-2.5 hidden flex-col overflow-hidden rounded-[26px] bg-raised shadow-lift outline-none lg:flex"
+            className="absolute inset-y-2.5 right-2.5 flex flex-col overflow-hidden rounded-[26px] bg-raised shadow-lift outline-none"
             style={{ width: `min(${width}px, calc(100vw - 1.25rem))` }}
             initial={reduced ? { opacity: 0 } : { x: width + 32, opacity: 0.6 }}
             animate={{ x: 0, opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { x: width + 32, opacity: 0.6 }}
             transition={{ type: "spring", bounce: 0, duration: 0.42 }}
           >
-            <SheetBody title={title} subtitle={subtitle} footer={footer} onClose={onClose} headerAction={headerAction}>
+            <SheetBody title={title} subtitle={subtitle} footer={footer} onClose={dismiss} headerAction={headerAction}>
               {children}
             </SheetBody>
           </motion.div>
-
-          {/* Phone: from the bottom, draggable */}
+          ) : (
+          /* Phone: from the bottom, draggable */
           <motion.div
+            ref={panel}
+            tabIndex={-1}
             role="dialog"
             aria-modal
-            className="absolute inset-x-0 bottom-0 flex max-h-[94svh] flex-col overflow-hidden rounded-t-[28px] bg-raised shadow-lift lg:hidden"
+            className="absolute inset-x-0 bottom-0 flex max-h-[94svh] flex-col overflow-hidden rounded-t-[28px] bg-raised shadow-lift outline-none"
             initial={reduced ? { opacity: 0 } : { y: "100%" }}
             animate={{ y: 0, opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { y: "100%" }}
@@ -119,10 +150,12 @@ export function Sheet({
             <div className="flex cursor-grab touch-none justify-center pb-0.5 pt-2 active:cursor-grabbing" onPointerDown={(e) => drag.start(e)}>
               <span className="h-[5px] w-9 rounded-full bg-fill-3" />
             </div>
-            <SheetBody title={title} subtitle={subtitle} footer={footer} onClose={onClose} onGrab={(e) => drag.start(e)} headerAction={headerAction}>
+            <SheetBody title={title} subtitle={subtitle} footer={footer} onClose={dismiss} onGrab={(e) => drag.start(e)} headerAction={headerAction}>
               {children}
             </SheetBody>
           </motion.div>
+          )}
+          </SheetForms.Provider>
         </div>
       )}
     </AnimatePresence>,
@@ -188,6 +221,8 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy,
+  cancelLabel = "Cancel",
+  safeAction,
 }: {
   open: boolean;
   title: string;
@@ -196,17 +231,27 @@ export function ConfirmDialog({
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
   busy?: boolean;
+  cancelLabel?: string;
+  /** Nothing is lost by it, so it is not drawn in red. */
+  safeAction?: boolean;
 }) {
   const reduced = useReducedMotion();
   const target = usePortalTarget();
+  const panel = useRef<HTMLDivElement>(null);
   const [working, setWorking] = useState(false);
+  const latest = useRef(onCancel);
+  latest.current = onCancel;
   useEffect(() => {
     if (!open) return;
     setWorking(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    const back = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => (e.key === "Escape" ? latest.current() : trapTab(e, panel.current));
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onCancel]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      back?.focus?.({ preventScroll: true });
+    };
+  }, [open]);
   if (!target) return null;
   const isBusy = busy || working;
   return createPortal(
@@ -215,6 +260,7 @@ export function ConfirmDialog({
         <div className="fixed inset-0 z-[85] grid place-items-center p-6">
           <motion.div className="absolute inset-0 bg-[var(--d-scrim)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onCancel} />
           <motion.div
+            ref={panel}
             role="alertdialog"
             aria-modal
             aria-labelledby="confirm-title"
@@ -232,7 +278,7 @@ export function ConfirmDialog({
             </div>
             <div className="grid grid-cols-2 border-t border-line">
               <button type="button" autoFocus onClick={onCancel} className="h-12 text-body font-medium text-fg transition-colors hover:bg-fill active:bg-fill-2">
-                Cancel
+                {cancelLabel}
               </button>
               <button
                 type="button"
@@ -245,7 +291,7 @@ export function ConfirmDialog({
                   }
                 }}
                 disabled={isBusy}
-                className={cn("flex h-12 items-center justify-center gap-2 border-l border-line text-body font-semibold text-neg-text transition-colors hover:bg-neg/8 active:bg-neg/12 disabled:opacity-60")}
+                className={cn("flex h-12 items-center justify-center gap-2 border-l border-line text-body font-semibold transition-colors disabled:opacity-60", safeAction ? "text-accent-text hover:bg-fill active:bg-fill-2" : "text-neg-text hover:bg-neg/8 active:bg-neg/12")}
               >
                 {isBusy && <Spinner size={14} />}
                 {confirmLabel}

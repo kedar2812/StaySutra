@@ -4,12 +4,13 @@ import { z } from "zod";
 import { authorize, logActivity } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { publishSite, run, UserError } from "@/lib/server/action";
+import { leaveRedirect } from "@/lib/server/redirects";
 
 const schema = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(2, "Name it").max(40),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Lowercase letters, numbers and hyphens").max(60),
-  state: z.string().trim().min(2).max(40),
+  state: z.string().trim().min(2, "Which state?").max(40),
   shortIntro: z.string().trim().min(10, "One sentence, at least").max(200),
   description: z.string().trim().max(3000),
   bestSeason: z.string().trim().max(120),
@@ -18,6 +19,8 @@ const schema = z.object({
   tileMediaId: z.string().nullable(),
   heroMediaId: z.string().nullable(),
   isFeatured: z.boolean(),
+  metaTitle: z.string().trim().max(70),
+  metaDescription: z.string().trim().max(170),
   sortOrder: z.number().int().min(0).max(999),
 });
 
@@ -25,8 +28,24 @@ const schema = z.object({
 export async function saveDestination(input: z.input<typeof schema>) {
   return run(async () => {
     const user = await authorize("taxonomy.edit");
-    const { id, ...d } = schema.parse(input);
-    const row = id ? await db.destination.update({ where: { id }, data: d }) : await db.destination.create({ data: d });
+    const { id, ...v } = schema.parse(input);
+    const d = { ...v, metaTitle: v.metaTitle || null, metaDescription: v.metaDescription || null };
+    const holder = await db.destination.findUnique({ where: { slug: d.slug }, select: { id: true, name: true, deletedAt: true } });
+    if (holder && holder.id !== id) {
+      throw new UserError(holder.deletedAt ? `${holder.name} was removed earlier and still holds this address. Restore it from Settings → Archive instead.` : `${holder.name} already uses this address.`);
+    }
+    const row = await db.$transaction(async (tx) => {
+      if (!id) return tx.destination.create({ data: d });
+      const before = await tx.destination.findUniqueOrThrow({ where: { id }, select: { slug: true } });
+      if (before.slug !== d.slug) {
+        await leaveRedirect(tx, "destination", before.slug, d.slug);
+        // Stories point at a destination by its address.
+        for (const s of await tx.story.findMany({ where: { destinationIds: { has: before.slug } }, select: { id: true, destinationIds: true } })) {
+          await tx.story.update({ where: { id: s.id }, data: { destinationIds: s.destinationIds.map((x) => (x === before.slug ? d.slug : x)) } });
+        }
+      }
+      return tx.destination.update({ where: { id }, data: d });
+    });
     await logActivity(user, id ? "destination.update" : "destination.create", "Destination", row.id, `${user.name} ${id ? "edited" : "added"} ${row.name}`);
     publishSite();
     return { id: row.id, slug: row.slug };

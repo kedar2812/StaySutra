@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { movedTo } from "@/lib/server/redirects";
 import { Breadcrumbs } from "@/components/site/PageHero";
 import { Prose } from "@/components/site/Prose";
 import { PropertyCard } from "@/components/site/PropertyCard";
@@ -40,7 +41,11 @@ export default async function StoryPage({
   const { getDestination, getStory, propertiesIn, stories, storyCategories } = c;
   const { slug } = await params;
   const s = getStory(slug);
-  if (!s) notFound();
+  if (!s) {
+    const moved = await movedTo("story", slug);
+    if (moved && getStory(moved)) permanentRedirect(`/stories/${moved}`);
+    notFound();
+  }
 
   const blocks = s.body.trim() ? parseProse(s.body) : null;
   const category = storyCategories.find((c) => c.slug === s.categorySlug);

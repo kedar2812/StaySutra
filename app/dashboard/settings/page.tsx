@@ -2,6 +2,8 @@ import { can, currentSessionId, requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
 import { listBackups } from "@/lib/server/backup/store";
+import { MAIL_PROBLEM } from "@/lib/server/notify";
+import { listArchive } from "./archive-actions";
 import { settingsHub } from "./hub-data";
 import { SettingsScreen } from "./SettingsScreen";
 
@@ -13,7 +15,7 @@ export const metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const me = await requireUser();
   const owner = can(me.role, "backup.manage");
-  const [sessions, here, { site }, backups, media, video] = await Promise.all([
+  const [sessions, here, { site }, backups, media, video, archive, mailProblem] = await Promise.all([
     db.session.findMany({
       where: { userId: me.id, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: "desc" },
@@ -24,6 +26,8 @@ export default async function SettingsPage() {
     owner ? listBackups() : [],
     db.media.aggregate({ _count: true, _sum: { sizeBytes: true } }),
     db.propertyVideo.aggregate({ where: { status: "READY" }, _count: true, _sum: { sizeBytes: true } }),
+    listArchive(),
+    db.siteSetting.findUnique({ where: { key: MAIL_PROBLEM } }),
   ]);
   const s = site.settings;
   const emailOn = Boolean(process.env.RESEND_API_KEY?.trim());
@@ -35,7 +39,8 @@ export default async function SettingsPage() {
       // The id is the stored hash of a live session; the browser has no use for it.
       devices={sessions.map((d) => ({ name: deviceName(d.userAgent), since: day.format(d.createdAt), here: d.id === here }))}
       emailOn={emailOn}
-      hub={await settingsHub(me, { devices: sessions.length, emailOn, lastBackup: last ? day.format(new Date(last.at)) : null, phone: s.phone })}
+      archive={archive}
+      hub={await settingsHub(me, { devices: sessions.length, emailOn, emailFailed: emailOn && Boolean(mailProblem), archived: archive.length, googleOn: Boolean(s.googleAnalyticsId || process.env.NEXT_PUBLIC_GA4_ID), lastBackup: last ? day.format(new Date(last.at)) : null, phone: s.phone })}
       backup={owner ? { files: backups, photos: media._count, videos: video._count, fileBytes: (media._sum.sizeBytes ?? 0) + (video._sum.sizeBytes ?? 0) } : null}
       business={
         can(me.role, "content.edit")
@@ -47,6 +52,8 @@ export default async function SettingsPage() {
               instagramHandle: s.instagramHandle,
               officeLocality: s.officeLocality,
               responseTime: s.responseTime,
+              googleAnalyticsId: s.googleAnalyticsId,
+              googleVerification: s.googleVerification,
               announcement: s.announcement,
               cancellation: s.policies.cancellation,
             }

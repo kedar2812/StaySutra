@@ -8,6 +8,7 @@ import { Icon } from "@/components/primitives/Icon";
 import { Sheet } from "@/components/primitives/Sheet";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
+import { todayIST } from "@/lib/calendar/dates";
 
 /**
  * ② Glass card overlapping the hero's lower edge on desktop; on mobile a single
@@ -181,7 +182,7 @@ function DateField({
   onChange: (v: string) => void;
 }) {
   const id = useId();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIST();
   return (
     <div className={cn(fieldShell, "lg:border-r lg:border-[color:var(--hairline)]")}>
       <label htmlFor={id} className={labelClass}>
@@ -227,8 +228,8 @@ function GuestField({ value, onChange }: { value: number; onChange: (v: number) 
 function shortDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(
-    new Date(y, m - 1, d),
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, d)),
   );
 }
 

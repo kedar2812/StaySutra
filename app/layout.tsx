@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { cinzel, inter, montserrat } from "./fonts";
 import { brand, SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -26,8 +25,6 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const GA4 = process.env.NEXT_PUBLIC_GA4_ID;
-
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" className={`${montserrat.variable} ${inter.variable} ${cinzel.variable}`}>
@@ -41,18 +38,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <style>{`[data-motion]{opacity:1!important;transform:none!important}`}</style>
         </noscript>
         {children}
-
-        {GA4 && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${GA4}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga4" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${GA4}');`}
-            </Script>
-          </>
-        )}
       </body>
     </html>
   );

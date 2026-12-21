@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import { Header } from "@/components/site/Header";
 import { Footer } from "@/components/site/Footer";
 import { ConnectionNotice } from "@/components/site/ConnectionNotice";
@@ -19,9 +21,17 @@ import { waMessage } from "@/lib/site";
  */
 export const dynamic = "force-dynamic";
 
+/** Google Search Console's proof that the site is theirs, pasted in Dashboard → Settings. */
+export async function generateMetadata(): Promise<Metadata> {
+  const { site } = await getContent();
+  const code = site.settings.googleVerification;
+  return code ? { verification: { google: code } } : {};
+}
+
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const { site } = await getContent();
   const announcement = site.settings.announcement;
+  const ga4 = site.settings.googleAnalyticsId || process.env.NEXT_PUBLIC_GA4_ID;
 
   return (
     <MotionProvider>
@@ -38,6 +48,14 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <div className="grain-fixed" aria-hidden />
       <JsonLd data={[organizationSchema(site.settings), websiteSchema()]} />
       <SiteAnalytics />
+      {ga4 && /^G-[A-Z0-9]{4,20}$/.test(ga4) && (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${ga4}`} strategy="afterInteractive" />
+          <Script id="ga4" strategy="afterInteractive">
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${ga4}');`}
+          </Script>
+        </>
+      )}
     </MotionProvider>
   );
 }

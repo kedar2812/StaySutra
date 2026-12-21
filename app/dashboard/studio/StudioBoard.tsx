@@ -11,6 +11,7 @@ import { Badge, Button, ButtonLink, Card, EmptyState, FadeImage, Field, Input, P
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { cn } from "@/lib/utils";
 import { safe } from "@/lib/connection";
@@ -212,6 +213,7 @@ function PhotoForm({ photo, series, onSaved, onRemoved }: { photo: StudioRow; se
   const [d, setD] = useState(photo);
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(d) !== JSON.stringify(photo);
+  useUnsaved(dirty && !busy);
   const set = <K extends keyof StudioRow>(k: K, v: StudioRow[K]) => setD((cur) => ({ ...cur, [k]: v }));
 
   const save = async () => {

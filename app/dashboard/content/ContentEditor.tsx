@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Badge, Button, ButtonLink, FadeImage, Field, Input, PageHeader, SaveButton, Segmented, Textarea } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
+import { guarded, useUnsaved } from "@/components/admin/unsaved";
 import { MediaPicker } from "@/components/admin/media-picker";
 import { getAt, setAt, type FieldDef, type SectionDef } from "@/lib/cms/sections";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,9 @@ type Slot = { key: string; label: string; page: string; ratio: string; media: { 
 export function ContentEditor({
   sections,
   slots,
+  website,
 }: {
+  website: string;
   sections: { def: SectionDef; values: Record<string, unknown>; editedAt: string | null }[];
   slots: Slot[];
 }) {
@@ -38,7 +41,7 @@ export function ContentEditor({
         title="Site content"
         description="Changes go live the moment you save — no developer, no waiting."
         actions={
-          <ButtonLink href="/" external variant="plain" icon="globe">
+          <ButtonLink href={website} external variant="plain" icon="globe">
             Open website
           </ButtonLink>
         }
@@ -46,7 +49,7 @@ export function ContentEditor({
       <Segmented
         id="content-tabs"
         value={tab}
-        onChange={setTab}
+        onChange={(t) => t !== tab && guarded(() => setTab(t))}
         options={[
           { value: "words", label: "Words", icon: "edit" },
           { value: "photos", label: "Page photos", icon: "image" },
@@ -86,6 +89,14 @@ function SectionRow({ def, initial, editedAt, first }: { def: SectionDef; initia
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
+  useUnsaved(dirty && !busy);
+  // After a save or a restore, show exactly what the website now has.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!settled.current) return;
+    settled.current = false;
+    setValues(initial);
+  }, [initial]);
 
   const save = async () => {
     setBusy(true);
@@ -97,6 +108,7 @@ function SectionRow({ def, initial, editedAt, first }: { def: SectionDef; initia
       return toast({ kind: "error", title: "Some lines are too long or empty" });
     }
     setErrors({});
+    settled.current = true;
     toast({ title: `${def.title} updated`, body: "Live on the website now." });
     router.refresh();
   };
@@ -134,6 +146,8 @@ function SectionRow({ def, initial, editedAt, first }: { def: SectionDef; initia
                     onClick={async () => {
                       const res = await resetSection(def.key);
                       if (!res.ok) return toast({ kind: "error", title: res.error });
+                      setErrors({});
+                      settled.current = true;
                       toast({ title: "Original words restored" });
                       router.refresh();
                     }}

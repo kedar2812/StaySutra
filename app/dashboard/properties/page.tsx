@@ -37,10 +37,11 @@ export default async function PropertiesPage({ searchParams }: { searchParams: P
       photos: p._count.images,
       enquiries: p._count.enquiries,
       price: price ? price.amount : null,
+      amount: p.startingPrice,
       cover: p.images[0] ? mediaUrl(p.images[0].media.storageKey) : null,
       updatedAt: p.updatedAt.toISOString(),
     };
   });
 
-  return <PropertyBoard properties={rows} canCreate={can(user.role, "property.edit")} openNew={openNew === "1"} />;
+  return <PropertyBoard properties={rows} canCreate={can(user.role, "property.edit")} canPublish={can(user.role, "property.publish")} openNew={openNew === "1"} />;
 }

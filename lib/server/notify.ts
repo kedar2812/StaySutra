@@ -1,6 +1,8 @@
 import { getContent } from "@/lib/content";
 import { adminUrl, waMeUrl } from "@/lib/site";
+import { waDigits } from "@/lib/phone";
 import { env } from "@/lib/utils";
+import { db } from "./db";
 import { rateLimit } from "./rate-limit";
 
 /**
@@ -29,7 +31,7 @@ export function renderNotice(n: Notice) {
   const rows = n.rows
     .filter(([, v]) => v !== null && v !== undefined && v !== "")
     .map(([label, v]) => [label, String(v)] as const);
-  const reply = waMeUrl(`91${n.guest.phone.replace(/\D/g, "").slice(-10)}`, `Hi ${n.guest.name}, this is StaySutra about your enquiry ${n.refCode}.`);
+  const reply = waMeUrl(waDigits(n.guest.phone), `Hi ${n.guest.name}, this is StaySutra about your enquiry ${n.refCode}.`);
   const links: [string, string][] = [["Reply on WhatsApp", reply]];
   if (n.path) links.push(["Open in the dashboard", adminUrl(n.path)]);
 
@@ -53,28 +55,81 @@ ${n.message ? `<p style="margin:16px 0;white-space:pre-wrap">${esc(n.message)}</
 }
 
 export async function notifyTeam(n: Notice): Promise<void> {
-  const key = env(process.env.RESEND_API_KEY, "");
-  if (!key) return;
+  if (!emailOn()) return;
   // A flood of forms must not become a flood of mail. Every enquiry is still saved.
   if (!rateLimit("mail:team", 40, 60 * 60 * 1000)) {
     console.warn("[notify] hourly email limit reached, not sent", { refCode: n.refCode });
     return;
   }
-  try {
-    const { site } = await getContent();
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: env(process.env.ENQUIRY_FROM_EMAIL, "StaySutra <onboarding@resend.dev>"),
-        to: [env(process.env.ENQUIRY_NOTIFY_EMAIL, site.settings.email)],
-        ...(n.guest.email ? { reply_to: n.guest.email } : {}),
-        ...renderNotice(n),
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) console.error("[notify] email refused", { refCode: n.refCode, status: res.status, reason: (await res.text()).slice(0, 300) });
-  } catch (error) {
-    console.error("[notify] email failed", { refCode: n.refCode, error });
+  const { site } = await getContent();
+  await send({
+    to: env(process.env.ENQUIRY_NOTIFY_EMAIL, site.settings.email),
+    replyTo: n.guest.email || undefined,
+    ref: n.refCode,
+    ...renderNotice(n),
+  });
+}
+
+/**
+ * Tells an owner their property arrived. Only once the business's own domain
+ * is set up for sending: Resend's shared address may write to nobody else.
+ */
+export async function thankOwner(o: { name: string; email: string; property: string; refCode: string }): Promise<void> {
+  if (!emailOn() || !env(process.env.ENQUIRY_FROM_EMAIL, "")) return;
+  if (!rateLimit("mail:owners", 20, 60 * 60 * 1000)) return;
+  const { site } = await getContent();
+  const lines = [
+    `Hi ${o.name.split(" ")[0]},`,
+    `Thank you for sending us ${o.property}. We have your details and photos, and will be in touch on WhatsApp or by phone. ${site.settings.responseTime}`,
+    `Your reference is ${o.refCode}. To add anything, reply to this email or call ${site.settings.phone}.`,
+    "StaySutra",
+  ];
+  await send({
+    to: o.email,
+    replyTo: site.settings.email,
+    ref: o.refCode,
+    subject: `We have your property: ${o.property} (${o.refCode})`.replace(/\s+/g, " ").slice(0, 180),
+    text: lines.join("\n\n"),
+    html: `<div style="font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;color:#14202e;max-width:560px">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}</div>`,
+  });
+}
+
+export const emailOn = () => Boolean(env(process.env.RESEND_API_KEY, ""));
+
+/** Where the last failure is kept, so the dashboard can say so. Cleared by the next one that gets through. */
+export const MAIL_PROBLEM = "mailProblem";
+const WAITS = [0, 3_000, 20_000];
+
+async function send(m: { to: string; replyTo?: string; subject: string; text: string; html: string; ref: string }): Promise<void> {
+  let reason = "";
+  for (const wait of WAITS) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env(process.env.RESEND_API_KEY, "")}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: env(process.env.ENQUIRY_FROM_EMAIL, "StaySutra <onboarding@resend.dev>"),
+          to: [m.to],
+          ...(m.replyTo ? { reply_to: m.replyTo } : {}),
+          subject: m.subject,
+          text: m.text,
+          html: m.html,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) {
+        await db.siteSetting.deleteMany({ where: { key: MAIL_PROBLEM } }).catch(() => {});
+        return;
+      }
+      reason = `${res.status} ${(await res.text()).slice(0, 300)}`;
+      // A wrong key or address will not fix itself in twenty seconds.
+      if (res.status < 500 && res.status !== 429) break;
+    } catch (error) {
+      reason = String(error).slice(0, 300);
+    }
   }
+  console.error("[notify] email not sent", { ref: m.ref, reason });
+  const value = { at: new Date().toISOString(), ref: m.ref };
+  await db.siteSetting.upsert({ where: { key: MAIL_PROBLEM }, create: { key: MAIL_PROBLEM, value }, update: { value } }).catch(() => {});
 }

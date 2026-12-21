@@ -35,7 +35,7 @@ export async function resetSection(key: string) {
 
 const settingsSchema = z.object({
   whatsappNumber: z.string().trim().regex(/^\d{10,15}$/, "Digits only, with country code — e.g. 917715073653"),
-  phone: z.string().trim().min(6).max(30),
+  phone: z.string().trim().min(6, "The number guests should call").max(30),
   email: z.string().trim().email("That doesn’t look like an email address"),
   instagram: z.string().trim().url("A full link, starting https://").or(z.literal("")),
   instagramHandle: z.string().trim().max(40),
@@ -46,7 +46,18 @@ const settingsSchema = z.object({
     text: z.string().trim().max(120, "Keep it to 120 characters"),
     href: z.string().trim().max(200).refine((v) => !v || v.startsWith("/") || /^https?:\/\//.test(v), "A page like /stays or a full link"),
   }),
-  cancellation: z.string().trim().min(20).max(800),
+  googleAnalyticsId: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^(G-[A-Z0-9]{4,20})?$/, "It starts with G-, for example G-AB12CD34EF"),
+  // People paste the whole tag; the code inside it is what matters.
+  googleVerification: z
+    .string()
+    .trim()
+    .transform((v) => /content=["']([^"']+)["']/.exec(v)?.[1] ?? v.replace(/^google-site-verification=/, ""))
+    .pipe(z.string().regex(/^[\w-]{0,100}$/, "Paste the code Google shows, or its whole tag")),
+  cancellation: z.string().trim().min(20, "A sentence or two").max(800),
 });
 
 export async function saveSettings(input: z.input<typeof settingsSchema>) {
@@ -64,6 +75,8 @@ export async function saveSettings(input: z.input<typeof settingsSchema>) {
       ["instagramHandle", s.instagramHandle],
       ["officeLocality", s.officeLocality],
       ["responseTime", s.responseTime],
+      ["googleAnalyticsId", s.googleAnalyticsId],
+      ["googleVerification", s.googleVerification],
       ["announcement", s.announcement],
       ["policies", policies],
     ];

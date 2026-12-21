@@ -29,7 +29,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const bounce = pct(now.bounced, now.sessions);
   const bounceBefore = pct(before.bounced, before.sessions);
   const hasData = Boolean(a.since);
-  const since = a.since ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric" }).format(new Date(a.since)) : null;
+  const since = a.since ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(a.since)) : null;
   const liveStays = a.stays.filter((s) => s.live || s.visitors);
 
   return (

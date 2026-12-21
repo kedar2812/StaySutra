@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Icon } from "@/components/primitives/Icon";
 import { inline, type Block } from "@/lib/prose";
 
@@ -64,6 +65,14 @@ export function Prose({ blocks }: { blocks: Block[] }) {
                   </li>
                 ))}
               </ul>
+            );
+
+          case "image":
+            return (
+              <figure key={i} className="my-10">
+                <Image src={block.src} alt={block.alt} width={block.width} height={block.height} sizes="(min-width: 768px) 680px, 100vw" className="h-auto w-full rounded-card" />
+                {block.caption && <figcaption className="mt-3 text-[0.875rem] leading-relaxed text-text-low">{block.caption}</figcaption>}
+              </figure>
             );
 
           case "rule":

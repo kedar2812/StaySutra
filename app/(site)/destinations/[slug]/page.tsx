@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { movedTo } from "@/lib/server/redirects";
 import { PageHero } from "@/components/site/PageHero";
 import { PropertyCard } from "@/components/site/PropertyCard";
 import { DestinationTile } from "@/components/site/DestinationTile";
@@ -46,7 +47,11 @@ export default async function DestinationPage({
   const { getDestination, nearbyDestinations, propertiesIn, storiesFor } = c;
   const { slug } = await params;
   const d = getDestination(slug);
-  if (!d) notFound();
+  if (!d) {
+    const moved = await movedTo("destination", slug);
+    if (moved && getDestination(moved)) permanentRedirect(`/destinations/${moved}`);
+    notFound();
+  }
 
   const stays = propertiesIn(d.slug);
   const stories = storiesFor(d.slug);

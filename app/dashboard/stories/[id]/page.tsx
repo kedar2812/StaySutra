@@ -18,6 +18,7 @@ export default async function EditStoryPage({ params }: { params: Promise<{ id: 
   return (
     <StoryEditor
       status={s.status}
+      publishedAt={s.publishedAt?.toISOString() ?? null}
       categories={categories.map((c) => ({ id: c.id, name: c.name }))}
       destinations={destinations}
       initial={{

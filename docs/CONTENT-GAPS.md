@@ -212,29 +212,20 @@ tool. None confirmed, so it is not built. Say the word and it takes an hour.
 
 ---
 
-## Waiting on infrastructure, not content
+## Waiting on an account or a key
 
-These are wired to the point the environment allows and finish in their own work
-packages. Listed so nothing looks finished that is not.
-
-| Item | State now | Finishes in |
+| Item | What is needed | Where it goes |
 |---|---|---|
-| `DATABASE_URL` / Postgres | Site reads `/content` through `lib/content.ts`; schema and seed are complete and ready to run | P1-02, once the VPS exists |
-| Enquiry persistence | `POST /api/enquiry` validates, rate-limits, checks honeypot and fill time, and appends to a JSON-lines write-ahead log so nothing a visitor sends is lost. Replayed into `Enquiry` once the DB is up | P1-11 |
-| Cloudflare Turnstile | Env vars declared; honeypot + 3-second timing check + IP/phone rate limiting are live | P1-11 |
-| Notification email (Resend) | Built (`lib/server/notify.ts`). Sends once `RESEND_API_KEY` is set on the server | P1-11 |
-| Owner-submission uploads | `POST /api/owner-submission` validates, sniffs MIME against a whitelist, caps sizes, writes with randomised keys under `UPLOAD_DIR` outside the web root, documents in their own subtree | P1-12 |
-| sharp re-encode | Not running. Required to strip EXIF and any embedded payload | P1-12 |
-| GA4 | Loads only when `NEXT_PUBLIC_GA4_ID` is set. All eight §8.5 events are wired at their call sites | P1-14, on the client's Google account |
-| Search Console | Needs DNS TXT verification on the client's account | P1-14 |
-| Dynamic OG images | Done: `/og/stays/<slug>.jpg`, drawn in `lib/server/og.tsx` | Closed |
+| Google Analytics | An ID starting `G-`, from the client's own Google account | Dashboard → Settings → Business details → Google |
+| Search Console | The code under "HTML tag", then submit `sitemap.xml` | The same place |
+| Email alerts | A Resend account under the business email, and its key | `RESEND_API_KEY` in the server's `.env`, then restart the app |
+| Thank-you emails to owners | staysutra.in verified at Resend | `ENQUIRY_FROM_EMAIL` in the server's `.env` |
 
 ---
 
 ## How to close a gap
 
-1. Drop the real content into `content/*.json` (or the dashboard, from Phase 2).
-2. Remove that record's `"placeholder": true`.
-3. Delete its row from this file.
+1. Put the real content in from the dashboard.
+2. Delete its row from this file.
 
 The site needs no code change for any of it.

@@ -7,7 +7,9 @@ import { Avatar, Badge, Button, Card, EmptyState, Field, Input, PageHeader, Save
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { CopyField } from "../calendar/CalendarBoard";
+import { waDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { safe } from "@/lib/connection";
 import * as server from "./actions";
@@ -169,14 +171,19 @@ function ReviewCard({ r }: { r: AdminReview }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState(r.reply ?? "");
+  useUnsaved(replying && reply !== (r.reply ?? "") && !busy);
 
   const act = async (key: string, fn: () => Promise<{ ok: boolean; error?: string }>, done: { title: string; body?: string; undo?: () => Promise<void> }) => {
     setBusy(key);
     const res = await fn();
     setBusy(null);
-    if (!res.ok) return toast({ kind: "error", title: res.error ?? "Not saved" });
+    if (!res.ok) {
+      toast({ kind: "error", title: "Not saved", body: res.error });
+      return false;
+    }
     toast(done);
     router.refresh();
+    return true;
   };
 
   return (
@@ -217,7 +224,7 @@ function ReviewCard({ r }: { r: AdminReview }) {
                 <>
                   <Textarea value={reply} onChange={(e) => setReply(e.target.value)} className="min-h-[4.5rem]" placeholder="Thank you for riding out to us…" maxLength={800} />
                   <div className="mt-2 flex justify-end gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => setReplying(false)}>
+                    <Button size="sm" variant="ghost" onClick={() => (setReply(r.reply ?? ""), setReplying(false))}>
                       Cancel
                     </Button>
                     <SaveButton
@@ -225,8 +232,7 @@ function ReviewCard({ r }: { r: AdminReview }) {
                       saving={busy === "reply"}
                       dirty={reply !== (r.reply ?? "")}
                       onClick={async () => {
-                        await act("reply", () => replyToReview(r.id, reply), { title: reply ? "Reply saved" : "Reply removed" });
-                        setReplying(false);
+                        if (await act("reply", () => replyToReview(r.id, reply), { title: reply ? "Reply saved" : "Reply removed" })) setReplying(false);
                       }}
                     />
                   </div>
@@ -294,7 +300,7 @@ function ReviewCard({ r }: { r: AdminReview }) {
             Decline
           </Button>
         )}
-        <span className="ml-auto text-footnote text-fg-4">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(r.createdAt))}</span>
+        <span className="ml-auto text-footnote text-fg-4">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(r.createdAt))}</span>
       </footer>
     </article>
   );
@@ -306,6 +312,7 @@ function AddForm({ properties, onDone }: { properties: Prop[]; onDone: () => voi
   const [v, setV] = useState({ propertyId: properties[0]?.id ?? "", authorName: "", city: "", rating: 5, title: "", body: "", source: "AIRBNB", stayedOn: "", publish: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  useUnsaved(Boolean(v.body.trim() || v.authorName.trim()) && !busy);
   return (
     <div className="space-y-5">
       <Field label="Stay" error={errors.propertyId}>
@@ -366,8 +373,8 @@ function AddForm({ properties, onDone }: { properties: Prop[]; onDone: () => voi
         onClick={async () => {
           setBusy(true);
           const res = await addReview(v as Parameters<typeof addReview>[0]);
-          setBusy(false);
           if (!res.ok) {
+            setBusy(false);
             setErrors(res.fields ?? {});
             return toast({ kind: "error", title: res.error });
           }
@@ -389,9 +396,7 @@ export function InviteForm({ properties, onDone, preset }: { properties: Prop[] 
   const [result, setResult] = useState<{ link: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const wa = (phone?: string) => {
-    const digits = (phone ?? "").replace(/\D/g, "");
-    const n = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me/${n}?text=${encodeURIComponent(result?.message ?? "")}`;
+    return `https://wa.me/${waDigits(phone ?? "")}?text=${encodeURIComponent(result?.message ?? "")}`;
   };
 
   if (result)

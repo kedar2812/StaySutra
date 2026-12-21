@@ -56,7 +56,9 @@ export type Content = ReturnType<typeof bind>;
 
 export const getContent = cache(async (): Promise<Content> => {
   const data = hasDatabase() ? await loadCached() : loadFromSeed();
-  return bind(data);
+  // A story can be published for a later date; it is in the snapshot, and shows from that minute.
+  const now = new Date().toISOString();
+  return bind({ ...data, stories: data.stories.filter((s) => s.publishedAt <= now) });
 });
 
 const loadCached = unstable_cache(() => loadFromDatabase(), ["content-v2"], {
@@ -292,7 +294,7 @@ async function loadFromDatabase(): Promise<ContentData> {
       include: { tileMedia: true, heroMedia: true },
     }),
     db.property.findMany({
-      where: { status: "PUBLISHED", deletedAt: null },
+      where: { status: "PUBLISHED", deletedAt: null, destination: { deletedAt: null } },
       orderBy: [{ featureOrder: "asc" }, { updatedAt: "desc" }],
       include: {
         category: true,
@@ -306,7 +308,7 @@ async function loadFromDatabase(): Promise<ContentData> {
       },
     }),
     db.story.findMany({
-      where: { status: "PUBLISHED", deletedAt: null, publishedAt: { lte: new Date() } },
+      where: { status: "PUBLISHED", deletedAt: null },
       orderBy: { publishedAt: "desc" },
       include: { category: true, coverMedia: true },
     }),
@@ -320,7 +322,7 @@ async function loadFromDatabase(): Promise<ContentData> {
   for (const s of sections) site = setPath(site, s.key, s.fields);
   const settingMap = new Map(settings.map((s) => [s.key, s.value]));
   for (const [key, value] of settingMap) {
-    if (key === "imageSlots") continue;
+    if (key === "imageSlots" || key === "mailProblem") continue;
     site = setPath(site, `settings.${key}`, value);
   }
 

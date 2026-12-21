@@ -20,7 +20,7 @@ async function issueLink(userId: string, kind: "INVITE" | "RESET") {
 export async function inviteUser(input: { name: string; email: string; role: Role }) {
   return run(async () => {
     const me = await authorize("users.manage");
-    const v = z.object({ name: z.string().trim().min(2).max(60), email: z.string().trim().toLowerCase().email(), role: z.enum(roles) }).parse(input);
+    const v = z.object({ name: z.string().trim().min(2, "Their name").max(60), email: z.string().trim().toLowerCase().email("That doesn’t look like an email address"), role: z.enum(roles) }).parse(input);
     if (await db.user.findUnique({ where: { email: v.email } })) throw new UserError("Someone with that email already has an account.");
     const user = await db.user.create({
       // Unusable until they set their own: a random hash nobody knows.
@@ -43,12 +43,22 @@ export async function resetLink(userId: string) {
 export async function updateUser(userId: string, patch: { role?: Role; isActive?: boolean }) {
   return run(async () => {
     const me = await authorize("users.manage");
+    const data = z.object({ role: z.enum(roles).optional(), isActive: z.boolean().optional() }).strict().parse(patch);
     if (userId === me.id && (patch.isActive === false || (patch.role && patch.role !== "OWNER"))) {
       throw new UserError("You can’t lock yourself out. Ask another owner to do that.");
     }
-    const u = await db.user.update({ where: { id: userId }, data: patch });
+    const u = await db.user.update({ where: { id: userId }, data });
     if (patch.isActive === false) await db.session.deleteMany({ where: { userId } });
     await logActivity(me, "user.update", "User", userId, `${me.name} ${patch.isActive === false ? "switched off" : patch.isActive ? "switched on" : `made ${u.name} ${u.role.toLowerCase()}`}${patch.isActive !== undefined ? ` ${u.name}` : ""}`);
+  });
+}
+
+/** Older entries in the activity log, for "Show older". */
+export async function olderActivity(before: string) {
+  return run(async () => {
+    await authorize("users.manage");
+    const rows = await db.activityLog.findMany({ where: { createdAt: { lt: new Date(before) } }, orderBy: { createdAt: "desc" }, take: 60, include: { user: { select: { name: true } } } });
+    return rows.map((a) => ({ id: a.id, summary: a.summary, entity: a.entity, by: a.user?.name ?? null, at: a.createdAt.toISOString() }));
   });
 }
 

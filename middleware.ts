@@ -25,7 +25,7 @@ export function middleware(request: NextRequest) {
   if (pathname.startsWith("/dashboard") && !request.cookies.get("ss_session")) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname)}`;
+    url.search = pathname === "/dashboard" ? "" : `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
 

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Button, Card, CardHeader, Field, Input, SaveButton, Switch, Textarea } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { safe } from "@/lib/connection";
 import * as server from "../content/actions";
 
@@ -19,6 +20,8 @@ export type BusinessSettings = {
   instagramHandle: string;
   officeLocality: string;
   responseTime: string;
+  googleAnalyticsId: string;
+  googleVerification: string;
   announcement: { enabled: boolean; text: string; href: string };
   cancellation: string;
 };
@@ -32,6 +35,14 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof BusinessSettings>(k: K, v: BusinessSettings[K]) => setS((cur) => ({ ...cur, [k]: v }));
   const dirty = JSON.stringify(s) !== JSON.stringify(initial);
+  useUnsaved(dirty && !busy);
+  // The server tidies what was typed (spaces, a pasted Google tag); show what it kept.
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!settled.current) return;
+    settled.current = false;
+    setS(initial);
+  }, [initial]);
 
   const save = async () => {
     setBusy(true);
@@ -42,6 +53,7 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
       return toast({ kind: "error", title: res.error });
     }
     setErrors({});
+    settled.current = true;
     toast({ title: "Settings saved", body: "Live everywhere on the website." });
     router.refresh();
   };
@@ -99,9 +111,20 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
         </div>
       </Card>
       <Card>
+        <CardHeader title="Google" description="Two codes from the business’s own Google account. Leave them empty until you have them." />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Analytics ID" hint="From analytics.google.com. It starts with G-." error={errors.googleAnalyticsId}>
+            <Input value={s.googleAnalyticsId} onChange={(e) => set("googleAnalyticsId", e.target.value)} placeholder="G-AB12CD34EF" />
+          </Field>
+          <Field label="Search Console code" hint="From search.google.com/search-console, under “HTML tag”. Paste the whole tag or just its code." error={errors.googleVerification}>
+            <Input value={s.googleVerification} onChange={(e) => set("googleVerification", e.target.value)} />
+          </Field>
+        </div>
+      </Card>
+      <Card>
         <CardHeader title="Cancellation policy" description="Shown on every stay that has no terms of its own." />
         <Field count={s.cancellation.length} max={800} error={errors.cancellation}>
-          <Textarea value={s.cancellation} onChange={(e) => set("cancellation", e.target.value)} className="min-h-[8rem]" />
+          <Textarea aria-label="Cancellation policy" value={s.cancellation} onChange={(e) => set("cancellation", e.target.value)} className="min-h-[8rem]" />
         </Field>
       </Card>
 
@@ -109,6 +132,7 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
       <AnimatePresence>
         {(dirty || busy) && (
           <motion.div
+            data-bar
             initial={{ y: 40, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0, scale: 0.96 }}
@@ -118,7 +142,7 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
             <span className="flex flex-1 items-center gap-2 text-callout font-medium text-fg">
               <span className="size-2 rounded-full bg-caution" /> Unsaved changes
             </span>
-            <Button variant="ghost" onClick={() => setS(initial)}>
+            <Button variant="ghost" onClick={() => (setS(initial), setErrors({}))}>
               Discard
             </Button>
             <SaveButton saving={busy} dirty={dirty} onClick={save} label="Save settings" />

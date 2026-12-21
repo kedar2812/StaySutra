@@ -6,8 +6,8 @@ This document is written to be enough on its own. Any competent Next.js
 developer should be able to take the repository and this file and run the site
 without speaking to anyone.
 
-Phase 1 (website + technical SEO) is what this document currently covers. The
-dashboard sections fill in at the end of Phase 2.
+For the people who use the dashboard day to day there is a separate, shorter
+guide: `docs/DASHBOARD-GUIDE.md`.
 
 ---
 
@@ -75,32 +75,33 @@ comfortably.
 staysutra/
 ├─ app/
 │  ├─ (site)/            Public site — every page in DPR §7
-│  ├─ api/               enquiry, owner-submission, health
+│  ├─ dashboard/         The dashboard, one folder per screen
+│  ├─ login/             Sign in, set a password
+│  ├─ api/               enquiry, owner-submission, review, health, admin/*
 │  ├─ fonts/             Self-hosted woff2
-│  ├─ globals.css        ALL design tokens live here
+│  ├─ globals.css        The website's styles. Tokens in base.css
+│  ├─ admin.css          The dashboard's design tokens
 │  ├─ layout.tsx  sitemap.ts  robots.ts  not-found.tsx  error.tsx
 ├─ components/
 │  ├─ primitives/        Button, Chip, Field, Frame, Icon, Plate, Rule, Sheet, Skeleton
 │  ├─ site/              Public composites (Header, Footer, cards, forms, gallery)
-│  │  └─ home/           The ten homepage sections, one file each
+│  │  └─ home/           The homepage sections, one file each
+│  ├─ admin/             Everything the dashboard's screens share
 │  └─ motion/            Reveal, Parallax, MaskLines, SmoothScroll
-├─ lib/                  content, filters, motion, plate, prose, seo, site, validation
-├─ content/              Phase 1 content — JSON + story markdown
+├─ lib/                  content, prose, pricing, phone, seo, site, validation
+│  └─ server/            Database, sign-in, email, uploads, backups, videos
+├─ content/              What a new database is filled with — JSON + stories
 ├─ prisma/               schema.prisma, migrations/, seed.ts
 ├─ docs/                 This file, CONTENT-GAPS.md, KEYWORD-MAP.md, the DPR
 └─ docker-compose.yml  Caddyfile  Dockerfile  .env.example
 ```
 
-### Where content comes from, and why it moves
+### Where content comes from
 
-**Phase 1:** the site reads `/content/*.json` through `lib/content.ts`. This is
-deliberate — it lets the public site be live and correct before a single admin
-screen exists, which is the entire point of the phase order.
-
-**Phase 2:** `prisma/seed.ts` loads exactly those same files into Postgres, and
-the dashboard writes back to the same tables. The shapes in `lib/types.ts` and
-`prisma/schema.prisma` are deliberately identical, so this is a swap of the data
-source, not a rewrite.
+Postgres. The dashboard writes to it and the website reads it through
+`lib/content.ts`, which caches the result until the next save. Without
+`DATABASE_URL` (a fresh checkout, or the Vercel demo) the same file falls back to
+`/content/*.json`. `prisma/seed.ts` loads that JSON into a new database once.
 
 ---
 
@@ -114,14 +115,16 @@ cp .env.example .env          # every value can stay empty for the public site
 npm run dev                   # http://localhost:3000
 ```
 
-The site runs with no database and no environment variables at all. Enquiries
-are written to `.data/enquiries.jsonl` instead of Postgres until `DATABASE_URL`
-exists.
+The public site runs with no database and no environment variables at all. For
+the dashboard, `npm run db:dev` starts a Postgres of its own; put its address and
+`DASHBOARD_ENABLED=true` in `.env.local`, then `npm run db:deploy` and
+`npm run user:create`.
 
 ```bash
 npm run typecheck   # tsc --noEmit, zero errors expected
 npm run lint        # eslint, clean expected
 npm run build       # production build
+npm test            # unit tests
 ```
 
 ---
@@ -134,17 +137,15 @@ with empty values.
 
 | Variable | What it is | Needed for |
 |---|---|---|
-| `DATABASE_URL` | Postgres connection string | Everything, from P1-02 |
-| `NEXTAUTH_SECRET` | 32+ random bytes. `openssl rand -base64 32` | Dashboard login |
-| `NEXTAUTH_URL` | Full origin, e.g. `https://staysutra.in` | Dashboard login |
+| `DATABASE_URL` | Postgres connection string | Everything |
+| `CRON_SECRET` | Random bytes, `openssl rand -base64 32` | The manual calendar-sync address |
 | `UPLOAD_DIR` | `/var/staysutra/uploads` | Media, submissions |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin, **no trailing slash** | Canonicals, sitemap, OG. **Also gates robots.txt — see §8** |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Country code, no `+` or spaces: `917715073653` | Every WhatsApp deep link |
 | `RESEND_API_KEY` | Resend API key | Notification email |
 | `ENQUIRY_NOTIFY_EMAIL` | Where enquiries land. Empty = the email address in Dashboard → Settings | Notification email |
 | `ENQUIRY_FROM_EMAIL` | Sender. Empty = Resend's test sender, which only delivers to the address that owns the Resend account | Notification email, once staysutra.in is verified at Resend |
-| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile | Form spam protection |
-| `NEXT_PUBLIC_GA4_ID` | `G-XXXXXXXXXX` | Analytics. **Omit and GA4 does not load at all** |
+| `NEXT_PUBLIC_GA4_ID` | Leave empty. The Analytics ID is set in Dashboard → Settings → Business details, and takes effect without a rebuild | Google Analytics |
 
 Compose additionally needs `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
 `DOMAIN`, `ADMIN_DOMAIN`, `STAGING_DOMAIN`, `ACME_EMAIL`, `STAGING_USER`,
@@ -156,8 +157,9 @@ Compose additionally needs `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`,
 2. `docker compose up -d --force-recreate app`
 3. Update the credentials document
 
-Rotating `NEXTAUTH_SECRET` logs everyone out of the dashboard. That is the
-intended behaviour and is how you evict a compromised session.
+Dashboard sessions live in the database, so no secret signs them. To put someone
+out at once, open Team in the dashboard, choose them and press Sign out
+everywhere, or switch their account off.
 
 ---
 
@@ -258,7 +260,7 @@ git add prisma/migrations && git commit && git push
 `migrate dev` can drop data. `deploy.sh` uses `migrate deploy`, which only
 applies committed migrations and never resets.
 
-**Phase 2 rule (DPR §0.3):** Phase 2 migrations must be additive. No migration
+**Rule (DPR §0.3):** migrations must be additive. No migration
 may drop or rename a Phase 1 column.
 
 ---
@@ -368,15 +370,28 @@ deploy that touched environment variables.
 
 ## 9. Common tasks
 
-### Add a property (before the dashboard exists)
+### Forms, and what happens when something is down
 
-Edit `content/properties.json`, then commit and deploy. After Phase 2, use the
-dashboard instead — do not edit the JSON once the database is authoritative.
+An enquiry is saved to the database under a reference such as `SS-1226-0143`. If
+that number is taken another is drawn (`lib/server/ref.ts`). If the database
+cannot be reached, the form is written to `ENQUIRY_LOG_PATH` and saved the next
+time the app starts (`lib/server/intake.ts`). Emails are tried three times; if
+they still fail, the dashboard says so on its overview. No email problem ever
+costs an enquiry.
 
-Ratings: leave `ratingValue` and `ratingCount` as `null` unless you have a real
-value. The UI hides the element entirely when they are null, and the JSON-LD
-omits `aggregateRating`. Publishing an invented rating is a manual-action risk
-with Google and is prohibited by the DPR.
+Owner requests work the same way. Their files sit in
+`UPLOAD_DIR/submissions/<reference>` and are only served by
+`/api/admin/submissions/<id>` to signed-in owners and managers.
+
+### Addresses that change
+
+Renaming the web address of a live stay, destination or story leaves a permanent
+redirect (`SlugRedirect`, `lib/server/redirects.ts`).
+
+### Ratings
+
+They come only from published reviews. Never put one in by hand: an invented
+rating risks a penalty from Google, and the proposal rules it out.
 
 ### The map on a stay's page
 
@@ -387,8 +402,7 @@ official Maps Embed API, put a key restricted to `staysutra.in` in
 
 ### Change the WhatsApp number
 
-`NEXT_PUBLIC_WHATSAPP_NUMBER` in `.env`, then recreate the app container. Every
-deep link on the site is generated from it.
+Dashboard → Settings → Business details. It takes effect everywhere on save.
 
 ### Change a colour, a font size, or the spacing rhythm
 
@@ -398,7 +412,7 @@ being a system.
 
 ### Turn the announcement bar on
 
-Phase 2, from Site Settings. It is off by default.
+Dashboard → Settings → Business details. It is off by default.
 
 ### Check what content is still a placeholder
 
@@ -516,6 +530,21 @@ DPR on these points only — do not "restore" them from the document.
   other listings to fill frames.
 - **Date fields use `components/primitives/DateInput.tsx`** — the native
   control underneath, our type on top.
+
+The dashboard differs from the document in these ways:
+
+- **Only drafts save themselves.** On a live page, saving every 20 seconds would
+  put half-written sentences in front of guests, so a live page waits for Save.
+- **Stories are written in plain text with a small toolbar**, not Tiptap. The
+  preview is drawn by the same component as the website, and nothing pasted from
+  Word can break the page.
+- **Featured stays** are chosen and numbered on each property, or several at once
+  from the property list, rather than in a separate picker.
+- **Lists are reordered with arrows**, which also work on a phone and a keyboard.
+- **There is no daily digest email.** New enquiries are emailed one by one.
+- **Reviews, videos, the Studio, calendar sync and visitor analytics** are extra
+  to the proposal.
+- **No two-step sign-in**, at the client's request.
 
 ---
 

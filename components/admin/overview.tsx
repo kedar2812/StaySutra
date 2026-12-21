@@ -238,7 +238,7 @@ export function SetupCard({ steps }: { steps: { done: boolean; label: string; hi
         </ProgressRing>
         <div className="min-w-0">
           <h2 className="text-headline text-fg">Finish setting up</h2>
-          <p className="mt-0.5 text-subhead text-fg-3">{next ? `Next: ${next.label.toLowerCase()}` : "All done"}</p>
+          <p className="mt-0.5 text-subhead text-fg-3">{next ? `Next: ${next.label[0]!.toLowerCase()}${next.label.slice(1)}` : "All done"}</p>
         </div>
       </div>
       <ul className="-mx-2 mt-4 space-y-0.5">

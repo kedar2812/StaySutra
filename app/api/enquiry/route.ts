@@ -7,6 +7,7 @@ import { getBlockedRangesFresh } from "@/lib/server/calendar";
 import { isRangeFree } from "@/lib/calendar/dates";
 import { recordHit } from "@/lib/server/analytics";
 import { notifyTeam } from "@/lib/server/notify";
+import { withRefCode } from "@/lib/server/ref";
 import { formatDate } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -18,13 +19,13 @@ export const runtime = "nodejs";
  * With a database, the enquiry lands in the dashboard's inbox (Enquiry table,
  * UTM captured from the page URL). Without one — or if Postgres is briefly
  * down — it is appended to the write-ahead log instead, because losing an
- * enquiry is the one outcome that is not acceptable.
+ * enquiry is the one outcome that is not acceptable. The log is read back in
+ * when the server next starts (lib/server/intake.ts).
  *
  * Dates that clash with a booked night on any connected platform are refused
  * with a 409, so a guest cannot ask for a night Airbnb has already sold.
  *
- * Once saved, the team is emailed (lib/server/notify.ts). Still to wire:
- * Turnstile verification. DPR §6.1
+ * Once saved, the team is emailed (lib/server/notify.ts). DPR §6.1
  */
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
@@ -61,8 +62,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   }
 
-  const code = refCode();
-
   const property =
     hasDatabase() && data.propertySlug
       ? await db.property
@@ -77,7 +76,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const tellTeam = () =>
+  const tellTeam = (code: string, id?: string) =>
     after(() =>
       notifyTeam({
         subject: `New enquiry ${code}: ${data.name}${property ? `, ${property.name}` : ""}`,
@@ -95,7 +94,7 @@ export async function POST(request: Request) {
         message: data.message,
         guest: data,
         refCode: code,
-        path: "/dashboard/enquiries",
+        path: id ? `/dashboard/enquiries?open=${id}` : "/dashboard/enquiries",
       }),
     );
 
@@ -106,9 +105,9 @@ export async function POST(request: Request) {
           ? await db.destination.findUnique({ where: { slug: data.destinationSlug }, select: { id: true } })
           : null;
       const utm = utmFrom(data.pageUrl);
-      await db.enquiry.create({
+      const { code, row } = await withRefCode("SS", (refCode) => db.enquiry.create({
         data: {
-          refCode: code,
+          refCode,
           source: data.source,
           propertyId: property?.id ?? null,
           destinationId: property?.destinationId ?? destination?.id ?? null,
@@ -126,16 +125,18 @@ export async function POST(request: Request) {
           userAgent: request.headers.get("user-agent")?.slice(0, 300) ?? null,
           ipAddress: ip,
         },
-      });
+        select: { id: true },
+      }));
       // Credits the enquiry to whatever brought this visitor in today. Not awaited.
       void recordHit(request.headers, { kind: "ENQUIRY", url: data.pageUrl ?? request.headers.get("referer") ?? "/" });
-      tellTeam();
+      tellTeam(code, row.id);
       return NextResponse.json({ refCode: code });
     } catch (error) {
-      console.error("[enquiry] database write failed, falling back to the log", { refCode: code, error });
+      console.error("[enquiry] database write failed, falling back to the log", error);
     }
   }
 
+  const code = refCode();
   try {
     await appendEnquiry({
       refCode: code,
@@ -159,7 +160,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
-  tellTeam();
+  tellTeam(code);
   return NextResponse.json({ refCode: code });
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -18,10 +19,11 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Badge, Button, Card, CardHeader, Field, IconButton, Input, Menu, SaveButton, Segmented, Select, Spinner, Switch, Textarea, useLargeTitle, ModKey } from "@/components/admin/ui";
+import { Badge, Button, Card, CardHeader, Field, IconButton, Input, Menu, NumberInput, SaveButton, Segmented, Select, Spinner, Switch, Textarea, useLargeTitle, ModKey } from "@/components/admin/ui";
 import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
 import { ConfirmDialog } from "@/components/admin/sheet";
+import { guarded, useUnsaved } from "@/components/admin/unsaved";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { nightRates, priceExtras } from "@/lib/pricing";
 import { cn, inr } from "@/lib/utils";
@@ -55,7 +57,7 @@ const FIELD_TAB: Record<string, Tab> = {
   maxGuests: "rooms", bedrooms: "rooms", bathrooms: "rooms", beds: "rooms", sleeping: "rooms", checkInTime: "rooms", checkOutTime: "rooms", minNights: "rooms", houseRules: "rooms", cancellationPolicy: "rooms",
   startingPrice: "pricing", weekendPrice: "pricing", sundayPrice: "pricing", extraGuestFee: "pricing", securityDeposit: "pricing", priceLabel: "pricing", priceGroupSize: "pricing", priceNote: "pricing",
   riderNote: "amenities",
-  city: "location", state: "location", locality: "location", addressLine: "location", latitude: "location", longitude: "location",
+  city: "location", state: "location", locality: "location", addressLine: "location", latitude: "location", longitude: "location", nearbyPlaces: "location", nearbyRoutes: "location",
   metaTitle: "seo", metaDescription: "seo",
 };
 
@@ -86,6 +88,8 @@ export function PropertyEditor({
   updatedAt,
   canPublish,
   canDelete,
+  canManageLists,
+  from,
 }: {
   initial: Draft;
   options: { categories: Opt[]; destinations: (Opt & { state: string })[]; amenities: (Opt & { group: string })[]; facilities: Opt[]; experiences: Opt[] };
@@ -93,6 +97,9 @@ export function PropertyEditor({
   updatedAt: string;
   canPublish: boolean;
   canDelete: boolean;
+  canManageLists: boolean;
+  /** The owner’s request this property was started from. */
+  from: { id: string; refCode: string; ownerName: string } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -110,14 +117,16 @@ export function PropertyEditor({
   useLargeTitle(titleRef, draft.name || "Untitled");
 
   const dirty = JSON.stringify(draft) !== saved;
+  useUnsaved(dirty);
   const set = useCallback(<K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value })), []);
   const checks = readiness(draft);
   const ready = checks.every((c) => c.ok);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (quiet = false) => {
     setSaving(true);
     const res = await saveProperty({ ...draft, images: draft.images.map(({ mediaId, alt }) => ({ mediaId, alt })) });
     setSaving(false);
+    if (!res.ok && quiet) return false;
     if (!res.ok) {
       const fields = res.fields ?? {};
       setErrors(fields);
@@ -129,7 +138,8 @@ export function PropertyEditor({
     setErrors({});
     setSaved(JSON.stringify(draft));
     setSavedAt(res.data.savedAt);
-    toast({ title: status === "PUBLISHED" ? "Saved — live on the website now" : "Saved" });
+    if (quiet) return true;
+    toast({ title: status === "PUBLISHED" ? "Saved. Live on the website now" : "Saved" });
     router.refresh();
     return true;
   }, [draft, router, status, tab, toast]);
@@ -141,16 +151,20 @@ export function PropertyEditor({
         if (dirty && !saving) save();
       }
     };
-    const onLeave = (e: BeforeUnloadEvent) => {
-      if (dirty) e.preventDefault();
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("beforeunload", onLeave);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("beforeunload", onLeave);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [dirty, save, saving]);
+
+  const refused = useRef<Draft | null>(null);
+  // A draft saves itself. A live page never does: half a sentence must not reach guests.
+  useEffect(() => {
+    // One that was refused waits for the next change rather than asking again and again.
+    if (!dirty || saving || publishing || status === "PUBLISHED" || refused.current === draft) return;
+    const t = setTimeout(async () => {
+      if (!(await save(true))) refused.current = draft;
+    }, 8000);
+    return () => clearTimeout(t);
+  }, [draft, dirty, saving, publishing, status, save]);
 
   const changeStatus = async (next: "PUBLISHED" | "UNPUBLISHED") => {
     setPublishing(true);
@@ -166,6 +180,15 @@ export function PropertyEditor({
     );
     router.refresh();
   };
+
+  // A new section starts at its top, not wherever the last one was scrolled to.
+  const shownTab = useRef(tab);
+  useEffect(() => {
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    document.getElementById("dash-pane")?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
+  }, [tab]);
 
   const err = (k: string) => errors[k];
   const errorTabs = new Set(Object.keys(errors).map((k) => FIELD_TAB[k.split(".")[0]!]));
@@ -215,7 +238,7 @@ export function PropertyEditor({
             <Menu
               items={[
                 ...(status === "PUBLISHED" ? [{ label: "View on the website", icon: "external" as const, href: `/stays/${initial.slug}`, external: true }] : []),
-                { label: "Duplicate", icon: "copy", onSelect: () => void duplicateProperty(draft.id).catch((e) => !String(e?.digest).startsWith("NEXT_") && toast({ kind: "error", title: "Could not duplicate it", body: connectionProblem(e) })) },
+                { label: "Duplicate", icon: "copy", onSelect: () => guarded(() => void duplicateProperty(draft.id).catch((e) => !String(e?.digest).startsWith("NEXT_") && toast({ kind: "error", title: "Could not duplicate it", body: connectionProblem(e) }))) },
                 ...(canPublish && status === "PUBLISHED" ? [{ label: "Take offline", icon: "eyeOff" as const, onSelect: () => changeStatus("UNPUBLISHED") }] : []),
                 ...(canDelete ? ["separator" as const, { label: "Archive", icon: "trash" as const, destructive: true, onSelect: () => setArchiving(true) }] : []),
               ]}
@@ -226,7 +249,7 @@ export function PropertyEditor({
                 Publish
               </Button>
             )}
-            <SaveButton saving={saving} dirty={dirty} onClick={save} />
+            <SaveButton saving={saving} dirty={dirty} onClick={() => save()} />
           </div>
         </div>
         {/* Phone and tablet: the sections as a strip. */}
@@ -234,6 +257,16 @@ export function PropertyEditor({
           <Segmented id="property-tabs-m" value={tab} onChange={setTab} options={TABS.map((t) => ({ value: t.value, label: t.label, count: t.value === "gallery" ? draft.images.length : undefined }))} />
         </div>
       </div>
+
+      {from && (
+        <Link href={`/dashboard/submissions?open=${from.id}`} className="mb-5 flex items-center gap-3 rounded-[16px] bg-fill px-4 py-3 text-subhead text-fg-2 transition-colors hover:bg-fill-2">
+          <AdminIcon name="door" size={17} className="shrink-0 text-fg-3" />
+          <span className="min-w-0 flex-1 truncate">
+            Sent by {from.ownerName}, request {from.refCode}
+          </span>
+          <AdminIcon name="chevronRight" size={15} className="shrink-0 text-fg-4" />
+        </Link>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-10">
         {/* Desktop: sections down the side, readiness beneath. */}
@@ -341,7 +374,7 @@ export function PropertyEditor({
                     {draft.featured && (
                       <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.3 }} className="overflow-hidden">
                         <Field label="Position" className="w-32 pt-4">
-                          <Input type="number" min={1} max={99} value={draft.featureOrder ?? 1} onChange={(e) => set("featureOrder", num(e.target.value) ?? 1)} />
+                          <NumberInput min={1} max={99} value={draft.featureOrder ?? 1} onChange={(n) => set("featureOrder", n)} />
                         </Field>
                       </motion.div>
                     )}
@@ -419,7 +452,7 @@ export function PropertyEditor({
             {tab === "amenities" && (
               <div className="space-y-4">
                 <Card>
-                  <CardHeader title="Amenities" description="Tap to switch on. The list itself is managed under Destinations." />
+                  <CardHeader title="Amenities" description={canManageLists ? <>Tap to switch on. To add one that is missing, go to <Link href="/dashboard/lists" className="font-semibold text-accent-text hover:underline">Lists</Link>.</> : "Tap to switch on."} />
                   {Object.entries(groupBy(options.amenities, (a) => a.group)).map(([group, items]) => (
                     <div key={group} className="mb-5 last:mb-0">
                       <p className="mb-2 text-subhead font-semibold text-fg-2">{group}</p>
@@ -450,6 +483,7 @@ export function PropertyEditor({
             )}
 
             {tab === "location" && (
+              <div className="space-y-4">
               <Card>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Village or area" error={err("locality")}>
@@ -464,11 +498,11 @@ export function PropertyEditor({
                   <Field label="Street address" hint="Never shown publicly — shared with guests once confirmed.">
                     <Input value={draft.addressLine ?? ""} onChange={(e) => set("addressLine", e.target.value)} />
                   </Field>
-                  <Field label="Latitude" hint="Sets the pin on the public map. In Google Maps, long-press the spot and copy the numbers. Leave empty to show just the village." error={err("latitude")}>
-                    <Input inputMode="decimal" value={draft.latitude ?? ""} onChange={(e) => set("latitude", e.target.value === "" ? null : Number(e.target.value))} />
+                  <Field label="Latitude" hint="Sets the pin on the public map. In Google Maps, long-press the spot, copy the two numbers and paste them here together. Leave empty to show just the village." error={err("latitude")}>
+                    <DecimalInput value={draft.latitude} onChange={(v) => set("latitude", v)} onPair={(lat, lng) => setDraft((d) => ({ ...d, latitude: lat, longitude: lng }))} />
                   </Field>
                   <Field label="Longitude" error={err("longitude")}>
-                    <Input inputMode="decimal" value={draft.longitude ?? ""} onChange={(e) => set("longitude", e.target.value === "" ? null : Number(e.target.value))} />
+                    <DecimalInput value={draft.longitude} onChange={(v) => set("longitude", v)} onPair={(lat, lng) => setDraft((d) => ({ ...d, latitude: lat, longitude: lng }))} />
                   </Field>
                 </div>
                 {draft.latitude != null && draft.longitude != null && (
@@ -479,6 +513,43 @@ export function PropertyEditor({
                   </a>
                 )}
               </Card>
+              <Card>
+                <CardHeader title="Places nearby" description="A waterfall, a station, a good dhaba. Listed on the stay’s page." />
+                <Repeater
+                  rows={draft.nearbyPlaces}
+                  onChange={(rows) => set("nearbyPlaces", rows)}
+                  blank={{ title: "", type: "", distanceKm: null }}
+                  addLabel="Add a place"
+                  render={(row, update) => (
+                    <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-[1fr_9rem_6rem]">
+                      <div className="col-span-2 sm:col-span-1">
+                        <Input value={row.title} onChange={(e) => update({ ...row, title: e.target.value })} placeholder="Kondana Caves" aria-label="Place" maxLength={80} />
+                      </div>
+                      <Input value={row.type} onChange={(e) => update({ ...row, type: e.target.value })} placeholder="Caves" aria-label="What it is" maxLength={40} />
+                      <DecimalInput value={row.distanceKm} onChange={(distanceKm) => update({ ...row, distanceKm })} label="Distance in km" placeholder="km" />
+                    </div>
+                  )}
+                />
+              </Card>
+              <Card>
+                <CardHeader title="Good rides from here" description="Roads worth taking, for guests on motorcycles." />
+                <Repeater
+                  rows={draft.nearbyRoutes}
+                  onChange={(rows) => set("nearbyRoutes", rows)}
+                  blank={{ title: "", note: "", distanceKm: null }}
+                  addLabel="Add a ride"
+                  render={(row, update) => (
+                    <div className="grid flex-1 grid-cols-[1fr_6rem] gap-2">
+                      <Input value={row.title} onChange={(e) => update({ ...row, title: e.target.value })} placeholder="Kashele to Bhimashankar" aria-label="Ride" maxLength={80} />
+                      <DecimalInput value={row.distanceKm} onChange={(distanceKm) => update({ ...row, distanceKm })} label="Distance in km" placeholder="km" />
+                      <div className="col-span-2">
+                        <Input value={row.note} onChange={(e) => update({ ...row, note: e.target.value })} placeholder="Broken road for the last 4 km. Go early." aria-label="What to know" maxLength={200} />
+                      </div>
+                    </div>
+                  )}
+                />
+              </Card>
+              </div>
             )}
 
             {tab === "seo" && (
@@ -506,7 +577,7 @@ export function PropertyEditor({
       <ConfirmDialog
         open={archiving}
         title={`Archive ${draft.name}?`}
-        body="It leaves the website and this list. Enquiries and calendar history are kept."
+        body="It leaves the website and this list. You can put it back from Settings, under Archive."
         confirmLabel="Archive"
         onCancel={() => setArchiving(false)}
         onConfirm={async () => {
@@ -884,9 +955,39 @@ function Repeater<T>({ rows, onChange, blank, addLabel, render }: { rows: T[]; o
   );
 }
 
+/** Latitude, longitude, kilometres: anything with a decimal point, which has to survive being typed. */
+function DecimalInput({ value, onChange, onPair, label, placeholder }: { value: number | null; onChange: (v: number | null) => void; onPair?: (a: number, b: number) => void; label?: string; placeholder?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const bad = text !== null && text.trim() !== "" && !Number.isFinite(Number(text));
+  return (
+    <Input
+      inputMode="decimal"
+      aria-label={label}
+      placeholder={placeholder}
+      invalid={bad}
+      value={text ?? value ?? ""}
+      onPaste={(e) => {
+        const pair = /^\s*\(?(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\)?\s*$/.exec(e.clipboardData.getData("text"));
+        if (!pair || !onPair) return;
+        e.preventDefault();
+        setText(null);
+        onPair(Number(pair[1]), Number(pair[2]));
+      }}
+      onChange={(e) => {
+        setText(e.target.value);
+        const v = e.target.value.trim();
+        if (v === "") onChange(null);
+        else if (Number.isFinite(Number(v))) onChange(Number(v));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 /** A number with − and + either side — easy with a thumb, still typeable. */
 function Stepper({ label, value, onChange, error, hint, min = 0 }: { label: string; value: number | null; onChange: (v: number | null) => void; error?: string; hint?: string; min?: number }) {
   const v = value ?? 0;
+  const [text, setText] = useState<string | null>(null);
   return (
     <Field label={label} error={error} hint={hint}>
       <div className="flex h-10 items-center rounded-[11px] bg-field shadow-[inset_0_0_0_1px_var(--d-line-2)]">
@@ -897,8 +998,14 @@ function Stepper({ label, value, onChange, error, hint, min = 0 }: { label: stri
           type="number"
           inputMode="numeric"
           min={min}
-          value={value ?? ""}
-          onChange={(e) => onChange(num(e.target.value))}
+          value={text ?? value ?? ""}
+          // Kept as typed until you leave, so it can be emptied and retyped.
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = num(e.target.value);
+            if (n === null || n >= min) onChange(n);
+          }}
+          onBlur={() => setText(null)}
           aria-label={label}
           className="h-full w-full min-w-0 bg-transparent text-center text-body font-semibold tabular-nums text-fg outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
         />
@@ -924,6 +1031,6 @@ function groupBy<T>(items: T[], key: (t: T) => string): Record<string, T[]> {
 }
 
 function time(iso: string) {
-  return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 }
 

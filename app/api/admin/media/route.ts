@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import sharp, { type OutputInfo } from "sharp";
 import { authorize, Forbidden, logActivity } from "@/lib/server/auth";
-import { db } from "@/lib/server/db";
-import { saveUpload } from "@/lib/server/storage";
+import { addPhoto, UnreadablePhoto } from "@/lib/server/photos";
 import { mediaUrl } from "@/lib/media";
 
 export const runtime = "nodejs";
@@ -12,12 +10,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 /**
  * Image upload — one file per request, so the dashboard can show honest
  * per-file progress and a slow phone connection loses one photo, not twelve.
- *
- * Every image is turned the right way up, resized to at most 2400px (4096px
- * for the Studio portfolio), re-encoded
- * as a progressive JPEG and stripped of its metadata — including the GPS
- * position a phone writes into every photo. next/image makes the AVIF and WebP
- * variants on demand from this master.
+ * lib/server/photos.ts does the resizing and strips the metadata.
  */
 export async function POST(request: Request) {
   let user;
@@ -33,38 +26,15 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
   if (file.size > MAX_BYTES) return NextResponse.json({ error: "That photo is over 25 MB" }, { status: 413 });
 
-  // Studio photographs are the owner's portfolio and are opened full screen
-  // and zoomed: they keep far more resolution and quality than site photos.
-  const master = folder === "Studio" ? { edge: 4096, quality: 90 } : { edge: 2400, quality: 82 };
-
-  let output: { data: Buffer; info: OutputInfo };
+  const bytes = Buffer.from(await file.arrayBuffer());
+  let media;
   try {
-    output = await sharp(Buffer.from(await file.arrayBuffer()), { failOn: "error" })
-      .rotate()
-      .resize({ width: master.edge, height: master.edge, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: master.quality, mozjpeg: true, progressive: true, chromaSubsampling: master.quality >= 90 ? "4:4:4" : "4:2:0" })
-      .toBuffer({ resolveWithObject: true });
-  } catch {
-    return NextResponse.json(
-      { error: "That file could not be read as a photo. JPEG, PNG or WebP work best." },
-      { status: 415 },
-    );
+    media = await addPhoto(bytes, { name: file.name, folder, userId: user.id });
+  } catch (e) {
+    if (e instanceof UnreadablePhoto) return NextResponse.json({ error: "That file could not be read as a photo. JPEG, PNG or WebP work best." }, { status: 415 });
+    console.error("[media] could not save a photo", e);
+    return NextResponse.json({ error: "The photo could not be saved. Try again in a minute." }, { status: 500 });
   }
-
-  const storageKey = await saveUpload(output.data, "jpg");
-  const media = await db.media.create({
-    data: {
-      storageKey,
-      originalName: file.name.slice(0, 200),
-      mimeType: "image/jpeg",
-      width: output.info.width,
-      height: output.info.height,
-      sizeBytes: output.info.size,
-      alt: "",
-      folder,
-      uploadedById: user.id,
-    },
-  });
   await logActivity(user, "media.upload", "Media", media.id, `${user.name} uploaded ${file.name}`);
 
   return NextResponse.json({

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -7,6 +8,7 @@ import { Badge, Button, Card, CardHeader, Field, IconButton, Input, PageHeader, 
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet, ConfirmDialog } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { CHANNELS, SOURCE_COLOR, type ChannelKey } from "@/lib/calendar/channels";
 import { addDays, nightsBetween, shortDay } from "@/lib/calendar/dates";
 import { cn } from "@/lib/utils";
@@ -190,7 +192,7 @@ export function CalendarBoard({
         title="Calendar"
         description={
           connected.length
-            ? `In step with ${connected.map((f) => f.label).join(", ")}${lastSync ? `, checked ${ago(lastSync)}` : ""}. Syncs on its own every 15 minutes.`
+            ? <span suppressHydrationWarning>{`In step with ${connected.map((f) => f.label).join(", ")}${lastSync ? `, checked ${ago(lastSync)}` : ""}. Syncs on its own every 15 minutes.`}</span>
             : "Connect Airbnb and the other platforms so a night sold anywhere is blocked everywhere."
         }
         actions={
@@ -360,7 +362,7 @@ export function CalendarBoard({
                             {f.label}
                             {!f.isActive && <Badge>Paused</Badge>}
                           </span>
-                          <span className={cn("mt-0.5 block truncate text-subhead", tone === "err" ? "text-neg-text" : "text-fg-3")}>
+                          <span suppressHydrationWarning className={cn("mt-0.5 block truncate text-subhead", tone === "err" ? "text-neg-text" : "text-fg-3")}>
                             {!f.importUrl ? "Needs its calendar link" : f.lastStatus === "ERROR" ? f.lastError : f.lastSyncedAt ? `${f.lastEventCount ?? 0} bookings · ${ago(f.lastSyncedAt)}` : "Waiting for first sync"}
                           </span>
                         </span>
@@ -387,6 +389,7 @@ export function CalendarBoard({
       <AnimatePresence>
         {sel && (
           <motion.div
+            data-bar
             initial={reduced ? { opacity: 0 } : { y: 48, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { y: 48, opacity: 0, scale: 0.96 }}
@@ -624,9 +627,9 @@ function BlockSheet({
             {b.note && <Row label="Note">{b.note}</Row>}
             {b.enquiry && (
               <Row label="Guest">
-                <a href={`/dashboard/enquiries?open=${b.enquiry.id}`} className="font-semibold text-accent-text hover:underline">
+                <Link href={`/dashboard/enquiries?open=${b.enquiry.id}`} className="font-semibold text-accent-text hover:underline">
                   {b.enquiry.name} · {b.enquiry.refCode}
-                </a>
+                </Link>
               </Row>
             )}
           </dl>
@@ -685,9 +688,13 @@ function FeedForm({ feed, propertyId, onClose, onSaved }: { feed: BoardFeed | nu
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [savedExport, setSavedExport] = useState<string | null>(null);
+  const [heard, setHeard] = useState(false);
   const [exportUrl, setExportUrl] = useState(feed?.exportUrl ?? "");
   const [confirm, setConfirm] = useState(false);
   const info = CHANNELS[channel];
+  useUnsaved(
+    !busy && !savedExport && (importUrl !== (feed?.importUrl ?? "") || listingUrl !== (feed?.listingUrl ?? "") || active !== (feed?.isActive ?? true) || (feed !== null && label !== feed.label)),
+  );
 
   const save = async () => {
     setBusy(true);
@@ -701,7 +708,8 @@ function FeedForm({ feed, propertyId, onClose, onSaved }: { feed: BoardFeed | nu
     onSaved();
     const s = res.data.sync;
     if (s && !s.ok) toast({ kind: "error", title: `Saved, but ${label} could not be read`, body: s.error });
-    else toast({ title: `${label} ${feed ? "updated" : "connected"}`, body: s?.ok ? `${s.events} bookings found` : undefined });
+    else toast({ title: `${label} ${feed ? "updated" : s?.ok ? "connected" : "saved"}`, body: s?.ok ? `${s.events} bookings found` : undefined });
+    setHeard(Boolean(s?.ok));
     if (!feed) setSavedExport(res.data.exportUrl);
     else onClose();
   };
@@ -715,8 +723,14 @@ function FeedForm({ feed, propertyId, onClose, onSaved }: { feed: BoardFeed | nu
               <path d="m5 12.5 4.5 4.5L19 7.5" />
             </svg>
           </motion.span>
-          <p className="mt-3 text-title2 text-fg">{label} is connected</p>
-          <p className="mt-1 text-subhead text-fg-3">Its bookings now block nights here. One step left, so it works the other way too.</p>
+          <p className="mt-3 text-title2 text-fg">{label} is {heard ? "connected" : "saved"}</p>
+          <p className="mt-1 text-subhead text-fg-3">
+            {heard
+              ? "Its bookings now block nights here. One step left, so it works the other way too."
+              : importUrl
+                ? "Its calendar could not be read yet. We keep trying every 15 minutes; check the link if it stays that way."
+                : "Its bookings will block nights here once you add its calendar link. This is the other direction:"}
+          </p>
         </div>
         <Step n={2} title={`StaySutra → ${info.label}`} body={info.importHelp}>
           <CopyField value={savedExport} />
@@ -853,10 +867,13 @@ export function CopyField({ value }: { value: string }) {
       </span>
       <button
         type="button"
-        onClick={async () => {
+        onClick={async (e) => {
+          const shown = e.currentTarget.previousElementSibling;
           try {
             await navigator.clipboard.writeText(value);
           } catch {
+            // Not allowed on this device: select it, so it can be copied by hand.
+            if (shown) getSelection()?.selectAllChildren(shown);
             return;
           }
           setCopied(true);

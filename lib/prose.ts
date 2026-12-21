@@ -1,8 +1,7 @@
 /**
  * A deliberately small Markdown subset — headings, paragraphs, lists, quotes,
- * rules, links, bold and italic. Phase 2 replaces this with Tiptap's sanitised
- * HTML output; the block vocabulary is identical, so the article template does
- * not change when it does. DPR §3.1, §7.9
+ * rules, links, photos, bold and italic. Written in Dashboard → Stories, drawn
+ * by components/site/Prose.tsx. DPR §3.1, §7.9
  */
 
 export type Block =
@@ -10,6 +9,7 @@ export type Block =
   | { kind: "p"; text: string }
   | { kind: "quote"; text: string }
   | { kind: "ul"; items: string[] }
+  | { kind: "image"; src: string; alt: string; caption: string; width: number; height: number }
   | { kind: "rule" };
 
 const escapeMap: Record<string, string> = {
@@ -43,16 +43,33 @@ export function slugify(text: string): string {
     .replace(/\s+/g, "-");
 }
 
+/** A library photo on a line of its own. Its size rides along after the #, so the page keeps its place while it loads. */
+const IMAGE = /^!\[([^\]]*)\]\((\/(?:library|media)\/[\w./-]+)#(\d{2,5})x(\d{2,5})(?:\s+"([^"]*)")?\)$/;
+
+/** A heading, a photo or a rule ends at its line; whatever follows directly is its own paragraph. */
+const splitChunks = (source: string) =>
+  source
+    .replace(/\r\n/g, "\n")
+    .trim()
+    .replace(/^(#{2,3}\s.*|---+\s*|!\[.*\)\s*)\n(?=.)/gm, "$1\n\n")
+    .replace(/(.)\n(?=#{2,3}\s|!\[)/g, "$1\n\n")
+    .split(/\n{2,}/);
+
 export function parseProse(source: string): Block[] {
   const blocks: Block[] = [];
-  const chunks = source.replace(/\r\n/g, "\n").trim().split(/\n{2,}/);
 
-  for (const chunk of chunks) {
+  for (const chunk of splitChunks(source)) {
     const lines = chunk.split("\n").map((l) => l.trimEnd());
     const firstLine = lines[0] ?? "";
 
     if (/^---+$/.test(firstLine)) {
       blocks.push({ kind: "rule" });
+      continue;
+    }
+
+    const image = IMAGE.exec(firstLine.trim());
+    if (image) {
+      blocks.push({ kind: "image", alt: image[1]!, src: image[2]!, width: Number(image[3]), height: Number(image[4]), caption: image[5] ?? "" });
       continue;
     }
 
@@ -98,6 +115,7 @@ export function toPlainText(blocks: Block[]): string {
     .map((b) => {
       if (b.kind === "ul") return b.items.join(" ");
       if (b.kind === "rule") return "";
+      if (b.kind === "image") return b.caption;
       return b.text;
     })
     .filter(Boolean)

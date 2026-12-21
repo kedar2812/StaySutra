@@ -124,6 +124,15 @@ export const TABLES: Table[] = [
   },
   { name: "review", model: "Review", group: "reviews", key: by("id"), title: (r) => `${str(r.authorName)}, ${str(r.rating)} stars`, refs: { propertyId: "property", enquiryId: "enquiry" } },
   { name: "reviewInvite", model: "ReviewInvite", group: "reviews", key: by("tokenHash"), title: (r) => `Review link for ${str(r.guestName)}`, refs: { propertyId: "property", enquiryId: "enquiry", reviewId: "review" } },
+  {
+    name: "ownerSubmission",
+    model: "OwnerSubmission",
+    group: "submissions",
+    key: by("refCode"),
+    title: (r) => `${str(r.propertyName)} (${str(r.refCode)})`,
+    refs: { reviewedById: "user", convertedPropertyId: "property" },
+    children: [{ relation: "assets", model: "SubmissionAsset", parent: "submissionId", refs: { mediaId: "media" } }],
+  },
   { name: "siteHit", model: "SiteHit", group: "history", key: by("id"), title: by("path"), refs: { propertyId: "property" }, log: true },
   { name: "activityLog", model: "ActivityLog", group: "history", key: by("id"), title: by("summary"), refs: { userId: "user" }, log: true },
 ];
@@ -138,6 +147,9 @@ const SETTING_NAMES: Record<string, string> = {
   responseTime: "Reply promise",
   announcement: "Announcement bar",
   policies: "Cancellation policy",
+  googleAnalyticsId: "Google Analytics",
+  googleVerification: "Google Search Console",
+  mailProblem: "Last email problem",
   imageSlots: "Page photos",
 };
 
@@ -147,8 +159,7 @@ export const NOT_BACKED_UP: Record<string, string> = {
   Session: "sign-in accounts",
   UserToken: "sign-in accounts",
   RateLimit: "temporary counters",
-  OwnerSubmission: "unused; submissions are kept as files, which are backed up",
-  SubmissionAsset: "unused; submissions are kept as files, which are backed up",
+  StoryRevision: "earlier versions of stories, not the stories themselves",
   RoomType: "no screen uses it yet",
   RatePlan: "no screen uses it yet",
   AvailabilityDay: "no screen uses it yet",

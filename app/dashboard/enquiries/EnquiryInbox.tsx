@@ -3,11 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Avatar, Badge, Button, ButtonLink, Card, EmptyState, Input, PageHeader, Segmented, Textarea, useMediaQuery, type Tone } from "@/components/admin/ui";
+import { Avatar, Badge, Button, ButtonLink, Card, EmptyState, Input, PageHeader, Segmented, Select, Textarea, useMediaQuery, type Tone } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { nightsBetween, shortDay } from "@/lib/calendar/dates";
+import { waDigits } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { safe } from "@/lib/connection";
 import * as server from "./actions";
@@ -15,6 +17,7 @@ import { InviteForm } from "../reviews/ReviewBoard";
 
 const addNote = safe(server.addNote);
 const archiveEnquiry = safe(server.archiveEnquiry);
+const assignEnquiry = safe(server.assignEnquiry);
 const setEnquiryStatus = safe(server.setEnquiryStatus);
 
 type Status = "NEW" | "CONTACTED" | "CONVERTED" | "CLOSED_LOST";
@@ -39,6 +42,7 @@ export interface InboxEnquiry {
   utm: string | null;
   createdAt: string;
   held: boolean;
+  assignedToId: string | null;
   notes: { id: string; body: string; author: string; createdAt: string }[];
 }
 
@@ -49,6 +53,9 @@ const STATUS: Record<Status, { label: string; tone: Tone }> = {
   CLOSED_LOST: { label: "Closed", tone: "neutral" },
 };
 
+type Person = { id: string; name: string };
+type Period = "any" | "7" | "30" | "month";
+
 /**
  * The inbox. Newest first, new ones unmistakable, and every enquiry one tap
  * from a WhatsApp message that already greets the guest by name and names the
@@ -56,12 +63,33 @@ const STATUS: Record<Status, { label: string; tone: Tone }> = {
  * on the right, ↑ and ↓ to move. On a phone the enquiry opens as a sheet.
  * Confirming an enquiry holds its nights on the calendar. DPR §10.4
  */
-export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquiries: InboxEnquiry[]; initialStatus: Status | "ALL"; initialOpen: string | null }) {
+export function EnquiryInbox({ enquiries, team, initialStatus, initialOpen }: { enquiries: InboxEnquiry[]; team: Person[]; initialStatus: Status | "ALL"; initialOpen: string | null }) {
   const wide = useMediaQuery("(min-width: 1024px)");
   const [filter, setFilter] = useState<Status | "ALL">(initialStatus);
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(initialOpen);
+  const [stay, setStay] = useState("");
+  const [period, setPeriod] = useState<Period>("any");
   const list = useRef<HTMLUListElement>(null);
+
+  // Arriving from search, the overview or an email while already on this screen.
+  useEffect(() => setFilter(initialStatus), [initialStatus]);
+  useEffect(() => {
+    if (!initialOpen) return;
+    setOpenId(initialOpen);
+    setFilter("ALL");
+  }, [initialOpen]);
+
+  const stays = useMemo(() => [...new Map(enquiries.flatMap((e) => (e.property ? [[e.property.id, e.property.name] as const] : [])))], [enquiries]);
+  const since = useMemo(() => sinceOf(period), [period]);
+  const exportHref = useMemo(() => {
+    const p = new URLSearchParams();
+    if (filter !== "ALL") p.set("status", filter);
+    if (stay) p.set("stay", stay);
+    if (since) p.set("since", since);
+    if (q.trim()) p.set("q", q.trim());
+    return `/api/admin/enquiries.csv${p.size ? `?${p}` : ""}`;
+  }, [filter, stay, since, q]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { ALL: enquiries.length };
@@ -71,10 +99,14 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
 
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
+    const digits = /^[+\d\s()-]{4,}$/.test(n) ? n.replace(/\D/g, "") : null;
     return enquiries.filter(
-      (e) => (filter === "ALL" || e.status === filter) && (!n || `${e.name} ${e.phone} ${e.email ?? ""} ${e.refCode} ${e.property?.name ?? ""}`.toLowerCase().includes(n)),
+      (e) =>
+        (filter === "ALL" || e.status === filter) &&
+        (!stay || e.property?.id === stay) &&
+        (!since || e.createdAt >= since) && (!n || (digits !== null && e.phone.replace(/\D/g, "").includes(digits)) || `${e.name} ${e.phone} ${e.email ?? ""} ${e.refCode} ${e.property?.name ?? ""}`.toLowerCase().includes(n)),
     );
-  }, [enquiries, filter, q]);
+  }, [enquiries, filter, q, stay, since]);
 
   const open = enquiries.find((e) => e.id === openId) ?? null;
 
@@ -88,7 +120,7 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
     if (!wide) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, select, [contenteditable]")) return;
+      if (t.closest("input, textarea, select, [contenteditable], [role=menu]") || document.querySelector("[role=dialog], [role=alertdialog]")) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "j" && e.key !== "k") return;
       e.preventDefault();
       const i = shown.findIndex((x) => x.id === openId);
@@ -108,7 +140,7 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
         title="Enquiries"
         description="Every question from the website, in one place."
         actions={
-          <ButtonLink href={`/api/admin/enquiries.csv${filter !== "ALL" ? `?status=${filter}` : ""}`} variant="plain" icon="download">
+          <ButtonLink href={exportHref} download variant="plain" icon="download">
             Export CSV
           </ButtonLink>
         }
@@ -127,8 +159,30 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
             { value: "CLOSED_LOST", label: "Closed", count: counts.CLOSED_LOST ?? 0 },
           ]}
         />
-        <div className="md:w-80">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, phone, reference…" leading={<AdminIcon name="search" size={15} />} aria-label="Search enquiries" />
+        <div className="flex flex-wrap gap-2 md:flex-nowrap md:justify-end">
+          {stays.length > 1 && (
+            <div className="min-w-0 flex-1 md:w-40 md:flex-none">
+              <Select value={stay} onChange={(e) => setStay(e.target.value)} aria-label="Stay">
+                <option value="">Every stay</option>
+                {stays.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <div className="w-36 shrink-0">
+            <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)} aria-label="When it came in">
+              <option value="any">Any time</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="month">This month</option>
+            </Select>
+          </div>
+          <div className={cn("min-w-0", stays.length > 1 ? "basis-full md:w-56 md:basis-auto" : "flex-1 md:w-56 md:flex-none")}>
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, phone, reference…" leading={<AdminIcon name="search" size={15} />} aria-label="Search enquiries" />
+          </div>
         </div>
       </div>
 
@@ -154,7 +208,7 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline gap-2">
                             <span className={cn("truncate text-callout", e.status === "NEW" ? "font-bold text-fg" : "font-semibold text-fg")}>{e.name}</span>
-                            <span className="ml-auto shrink-0 text-footnote tabular-nums text-fg-3">{age(e.createdAt)}</span>
+                            <span suppressHydrationWarning className="ml-auto shrink-0 text-footnote tabular-nums text-fg-3">{age(e.createdAt)}</span>
                           </span>
                           <span className="mt-0.5 block truncate text-subhead text-fg-2">{e.property?.name ?? e.destination ?? sourceLabel(e.source)}</span>
                           <span className="mt-1 flex items-center gap-2">
@@ -192,7 +246,7 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-subhead text-fg-3">
                         <span className="tabular-nums">{open.refCode}</span>
                         <span>·</span>
-                        <span>{age(open.createdAt)} ago</span>
+                        <span suppressHydrationWarning>{ago(open.createdAt)}</span>
                         <Badge tone={STATUS[open.status].tone} dot>
                           {STATUS[open.status].label}
                         </Badge>
@@ -200,7 +254,7 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
                     </div>
                   </div>
                   <div className="px-6 py-5">
-                    <EnquiryDetail enquiry={open} onArchived={() => setOpenId(null)} />
+                    <EnquiryDetail enquiry={open} team={team} onArchived={() => setOpenId(null)} />
                   </div>
                   <div className="border-t border-line bg-fill/40 px-6 py-4">
                     <StatusActions enquiry={open} />
@@ -224,14 +278,14 @@ export function EnquiryInbox({ enquiries, initialStatus, initialOpen }: { enquir
           title={open?.name}
           subtitle={
             open ? (
-              <span className="flex items-center gap-2">
-                {open.refCode} · {age(open.createdAt)} ago <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
+              <span suppressHydrationWarning className="flex items-center gap-2">
+                {open.refCode} · {ago(open.createdAt)} <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
               </span>
             ) : null
           }
           footer={open ? <StatusActions enquiry={open} /> : undefined}
         >
-          {open && <EnquiryDetail enquiry={open} onArchived={() => setOpenId(null)} />}
+          {open && <EnquiryDetail key={open.id} enquiry={open} team={team} onArchived={() => setOpenId(null)} />}
         </Sheet>
       )}
     </>
@@ -318,11 +372,12 @@ function ReviewAsk({ enquiry: e }: { enquiry: InboxEnquiry }) {
   );
 }
 
-function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onArchived: () => void }) {
+function EnquiryDetail({ enquiry: e, team, onArchived }: { enquiry: InboxEnquiry; team: Person[]; onArchived: () => void }) {
   const router = useRouter();
   const toast = useToast();
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
+  useUnsaved(note.trim().length > 0 && !saving);
 
   const greeting = `Hi ${e.name.split(" ")[0]}, this is StaySutra about your enquiry${e.property ? ` for ${e.property.name}` : ""}${e.checkIn && e.checkOut ? ` (${shortDay(e.checkIn)} – ${shortDay(e.checkOut)})` : ""}. Ref ${e.refCode}.`;
   const nights = e.checkIn && e.checkOut ? nightsBetween(e.checkIn, e.checkOut) : 0;
@@ -330,7 +385,7 @@ function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onAr
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-3 gap-2">
-        <ContactButton href={`https://wa.me/${waNumber(e.phone)}?text=${encodeURIComponent(greeting)}`} icon="whatsapp" label="WhatsApp" primary />
+        <ContactButton href={`https://wa.me/${waDigits(e.phone)}?text=${encodeURIComponent(greeting)}`} icon="whatsapp" label="WhatsApp" primary />
         <ContactButton href={`tel:${e.phone.replace(/\s/g, "")}`} icon="phone" label="Call" />
         <ContactButton href={e.email ? `mailto:${e.email}?subject=${encodeURIComponent(`Your StaySutra enquiry ${e.refCode}`)}` : undefined} icon="mail" label="Email" />
       </div>
@@ -372,6 +427,29 @@ function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onAr
           {sourceLabel(e.source)}
           {e.utm ? ` · ${e.utm}` : ""}
         </Row>
+        {(team.length > 1 || e.assignedToId) && (
+          <div className="flex items-center justify-between gap-4 py-2 text-callout">
+            <dt className="shrink-0 text-fg-3">Looked after by</dt>
+            <dd className="w-44">
+              <Select
+                aria-label="Looked after by"
+                value={e.assignedToId ?? ""}
+                onChange={async (ev) => {
+                  const res = await assignEnquiry(e.id, ev.target.value || null);
+                  if (!res.ok) return toast({ kind: "error", title: "Not changed", body: res.error });
+                  router.refresh();
+                }}
+              >
+                <option value="">Nobody yet</option>
+                {team.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </dd>
+          </div>
+        )}
       </dl>
 
       {e.message && (
@@ -390,8 +468,8 @@ function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onAr
                 <Avatar name={n.author} size={26} className="mt-0.5" />
                 <div className="min-w-0 flex-1 rounded-[14px] bg-accent/10 px-3.5 py-2.5">
                   <p className="whitespace-pre-wrap text-callout leading-relaxed text-fg">{n.body}</p>
-                  <p className="mt-1 text-footnote text-fg-3">
-                    {n.author} · {age(n.createdAt)} ago
+                  <p suppressHydrationWarning className="mt-1 text-footnote text-fg-3">
+                    {n.author} · {ago(n.createdAt)}
                   </p>
                 </div>
               </li>
@@ -412,6 +490,7 @@ function EnquiryDetail({ enquiry: e, onArchived }: { enquiry: InboxEnquiry; onAr
               router.refresh();
               toast({
                 title: "Enquiry archived",
+                body: "Find it again in Settings, under Archive.",
                 undo: async () => {
                   if (!(await archiveEnquiry(e.id, true)).ok) return toast({ kind: "error", title: "Could not undo that", body: "Check your internet and try again." });
                   router.refresh();
@@ -487,14 +566,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-/** wa.me wants the full international number; a bare 10-digit Indian mobile gets +91. */
-function waNumber(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length === 10 ? `91${digits}` : digits.replace(/^0+/, "");
-}
-
 function sourceLabel(s: string) {
   return { PROPERTY: "Stay page", DESTINATION: "Destination page", CONTACT: "Contact page", GENERAL: "Website", WHATSAPP_CLICK: "WhatsApp click" }[s] ?? s;
+}
+
+/** The start of the chosen period, in Indian time. */
+function sinceOf(p: Period): string | null {
+  if (p === "any") return null;
+  if (p === "month") return new Date(`${new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 7)}-01T00:00:00+05:30`).toISOString();
+  return new Date(Date.now() - Number(p) * 86_400_000).toISOString();
+}
+
+/** "3h ago", or the date once "ago" stops helping. */
+function ago(iso: string) {
+  const a = age(iso);
+  return /^\d+[mhd]$/.test(a) ? `${a} ago` : `on ${a}`;
 }
 
 function age(iso: string) {
@@ -503,5 +589,5 @@ function age(iso: string) {
   const h = Math.round(m / 60);
   if (h < 24) return `${h}h`;
   const d = Math.round(h / 24);
-  return d < 30 ? `${d}d` : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(iso));
+  return d < 30 ? `${d}d` : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(iso));
 }

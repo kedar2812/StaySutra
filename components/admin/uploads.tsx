@@ -402,7 +402,7 @@ export function UploadTray() {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.97, transition: { duration: 0.18 } }}
           transition={{ type: "spring", bounce: 0.12, duration: 0.45 }}
-          className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[88] mx-auto max-w-[24rem] overflow-hidden rounded-[22px] bg-raised shadow-lift lg:inset-x-auto lg:bottom-5 lg:right-5 lg:mx-0 lg:w-[23rem]"
+          className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[60] mx-auto max-w-[24rem] overflow-hidden rounded-[22px] bg-raised shadow-lift lg:inset-x-auto lg:bottom-5 lg:right-5 lg:mx-0 lg:w-[23rem]"
         >
           <header className="flex items-center gap-3 px-4 pb-3 pt-3.5">
             <ProgressRing value={s.busy ? (s.processingOnly ? null : s.progress) : 1} size={30} stroke={3} className={s.failed && !s.busy ? "text-neg" : s.busy ? "text-accent" : "text-pos"}>

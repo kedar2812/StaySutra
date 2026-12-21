@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 
 export type Connection = "ok" | "offline" | "back" | "slow";
 
@@ -13,6 +13,9 @@ function isScreen(init?: RequestInit) {
   const h = new Headers(init?.headers);
   return h.has("rsc") && !h.has("next-router-prefetch") && (init?.method ?? "GET") === "GET";
 }
+
+/** A server action: what it brings back redraws the screen too. */
+const isAction = (init?: RequestInit) => new Headers(init?.headers).has("next-action");
 
 /**
  * When such a fetch fails, Next.js gives up and loads the address afresh. With
@@ -41,6 +44,13 @@ async function patiently(ask: () => Promise<Response>): Promise<Response> {
  */
 export function useConnection(): [Connection, () => void] {
   const [state, setState] = useState<Connection>("ok");
+  /*
+   * React can finish receiving a new screen and then leave it undrawn until
+   * something else on the page changes: about one save in four, with the
+   * server a few milliseconds away. Any state change wakes it, so each screen
+   * that arrives is followed by a few that change nothing.
+   */
+  const [, wake] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,6 +80,7 @@ export function useConnection(): [Connection, () => void] {
         return await (isScreen(init) ? patiently(() => real(input, init)) : real(input, init));
       } finally {
         clearTimeout(slow);
+        if (isScreen(init) || isAction(init)) for (const ms of [40, 200, 800, 2500]) setTimeout(wake, ms);
         if (late && --waiting === 0) setState((s) => (s === "slow" ? "ok" : s));
       }
     };

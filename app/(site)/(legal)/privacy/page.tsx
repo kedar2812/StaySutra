@@ -79,6 +79,9 @@ requested, with IP addresses, for up to 14 days.
 Your shortlist (the heart control on a stay) is stored in your own browser using
 local storage. It never reaches our servers and is not linked to you.
 
+We count visits to our pages ourselves, without cookies and without storing your
+IP address, to see which pages are useful.
+
 Where Google Analytics is enabled, it records anonymous usage of the site —
 pages viewed, and which pages produce enquiries. It is configured without
 advertising features. Your browser's *Do Not Track* and any content blocker will
@@ -90,7 +93,6 @@ Only the services required to run the site:
 
 - **Our own server**, where the site and the database live
 - **Our email provider**, to deliver the notification and confirmation emails
-- **Cloudflare Turnstile**, which checks that a form submission is not automated
 - **Google Analytics**, if enabled, for anonymous usage statistics
 - **WhatsApp**, when you choose to continue a conversation there — that
   conversation is governed by WhatsApp's own terms, not this policy

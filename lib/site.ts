@@ -10,6 +10,9 @@ export const SITE_URL = env(
 export const adminUrl = (path: string) =>
   `${process.env.ADMIN_HOST?.trim() ? `https://${process.env.ADMIN_HOST.trim()}` : SITE_URL}${path}`;
 
+/** The public home page, from a dashboard link. The dashboard has its own address on the server, where "/" is itself. Server only. */
+export const websiteUrl = () => (process.env.ADMIN_HOST?.trim() ? SITE_URL : "/");
+
 /** Fallback only — the live number is a dashboard setting. */
 export const WHATSAPP_NUMBER = env(
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,
@@ -47,6 +50,7 @@ export function waDate(iso: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 

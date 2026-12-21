@@ -6,12 +6,15 @@ import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, SaveButton, 
 import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { ThemeSwitch } from "@/components/admin/shell";
 import { useToast } from "@/components/admin/toast";
+import { guarded } from "@/components/admin/unsaved";
 import { MIN_PASSWORD } from "@/lib/password";
 import { safe } from "@/lib/connection";
 import * as server from "./actions";
 import { BackupPanel, type BackupInfo } from "./BackupPanel";
 import { BusinessForm, type BusinessSettings } from "./BusinessForm";
 import { Hub, type HubSection } from "./Hub";
+import { ArchivePanel } from "./ArchivePanel";
+import type { Archived } from "./archive-actions";
 
 const changePassword = safe(server.changePassword);
 const saveName = safe(server.saveName);
@@ -19,7 +22,7 @@ const signOutOthers = safe(server.signOutOthers);
 
 type Device = { name: string; since: string; here: boolean };
 
-type Tab = "overview" | "account" | "business" | "backups";
+type Tab = "overview" | "account" | "business" | "backups" | "archive";
 
 /** The dashboard's control room: an overview of everything, then the settings that live here. */
 export function SettingsScreen({
@@ -29,6 +32,7 @@ export function SettingsScreen({
   business,
   emailOn,
   backup,
+  archive,
 }: {
   user: { name: string; email: string };
   devices: Device[];
@@ -36,6 +40,7 @@ export function SettingsScreen({
   business: BusinessSettings | null;
   emailOn: boolean;
   backup: BackupInfo | null;
+  archive: Archived[];
 }) {
   const tabs: { value: Tab; label: string; icon: AdminIconName }[] = [
     { value: "overview", label: "Overview", icon: "grid" },
@@ -43,6 +48,7 @@ export function SettingsScreen({
   ];
   if (business) tabs.push({ value: "business", label: "Business details", icon: "phone" });
   if (backup) tabs.push({ value: "backups", label: "Backups", icon: "cloud" });
+  tabs.push({ value: "archive", label: "Archive", icon: "refresh" });
 
   // In the address, so a section can be linked to, and Back returns to the overview.
   const asked = useSearchParams().get("tab");
@@ -54,7 +60,7 @@ export function SettingsScreen({
       <Segmented
         id="settings-tabs"
         value={tab}
-        onChange={(t) => window.history.pushState(null, "", t === "overview" ? "/dashboard/settings" : `/dashboard/settings?tab=${t}`)}
+        onChange={(t) => t !== tab && guarded(() => window.history.pushState(null, "", t === "overview" ? "/dashboard/settings" : `/dashboard/settings?tab=${t}`))}
         options={tabs}
         className="mb-6"
       />
@@ -67,6 +73,7 @@ export function SettingsScreen({
             <BackupPanel info={backup} />
           </div>
         )}
+        {tab === "archive" && <ArchivePanel rows={archive} />}
         {tab === "account" && (
           <div className="space-y-4">
             <NameCard user={user} />

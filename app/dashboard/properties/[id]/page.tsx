@@ -17,14 +17,16 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         facilities: { orderBy: { sortOrder: "asc" } },
         experiences: { orderBy: { sortOrder: "asc" } },
         images: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], include: { media: true } },
-        _count: { select: { enquiries: true } },
+        nearbyPlaces: { orderBy: { sortOrder: "asc" } },
+        nearbyRoutes: { orderBy: { sortOrder: "asc" } },
+        submissions: { take: 1, select: { id: true, refCode: true, ownerName: true } },
       },
     }),
-    db.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    db.destination.findMany({ where: { deletedAt: null }, orderBy: { sortOrder: "asc" } }),
-    db.amenity.findMany({ where: { isActive: true }, orderBy: [{ group: "asc" }, { sortOrder: "asc" }] }),
-    db.facility.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
-    db.experience.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+    db.category.findMany({ where: { OR: [{ isActive: true }, { properties: { some: { id } } }] }, orderBy: { sortOrder: "asc" } }),
+    db.destination.findMany({ where: { OR: [{ deletedAt: null }, { properties: { some: { id } } }] }, orderBy: { sortOrder: "asc" } }),
+    db.amenity.findMany({ where: { OR: [{ isActive: true }, { properties: { some: { propertyId: id } } }] }, orderBy: [{ group: "asc" }, { sortOrder: "asc" }] }),
+    db.facility.findMany({ where: { OR: [{ isActive: true }, { properties: { some: { propertyId: id } } }] }, orderBy: { sortOrder: "asc" } }),
+    db.experience.findMany({ where: { OR: [{ isActive: true }, { properties: { some: { propertyId: id } } }] }, orderBy: { sortOrder: "asc" } }),
   ]);
   if (!p || p.deletedAt) notFound();
 
@@ -34,9 +36,11 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
       canDelete={can(user.role, "property.delete")}
       status={p.status}
       updatedAt={p.updatedAt.toISOString()}
+      canManageLists={can(user.role, "taxonomy.edit")}
+      from={can(user.role, "submission.manage") ? (p.submissions[0] ?? null) : null}
       options={{
         categories: categories.map((c) => ({ id: c.id, name: c.name })),
-        destinations: destinations.map((d) => ({ id: d.id, name: d.name, state: d.state })),
+        destinations: destinations.map((d) => ({ id: d.id, name: d.deletedAt ? `${d.name} (removed)` : d.name, state: d.state })),
         amenities: amenities.map((a) => ({ id: a.id, name: a.name, group: a.group })),
         facilities: facilities.map((a) => ({ id: a.id, name: a.name })),
         experiences: experiences.map((a) => ({ id: a.id, name: a.name })),
@@ -78,6 +82,8 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         curatorNote: p.curatorNote ?? "",
         houseRules: p.houseRules,
         cancellationPolicy: p.cancellationPolicy ?? "",
+        nearbyPlaces: p.nearbyPlaces.map((r) => ({ title: r.title, type: r.type ?? "", distanceKm: r.distanceKm })),
+        nearbyRoutes: p.nearbyRoutes.map((r) => ({ title: r.title, note: r.note ?? "", distanceKm: r.distanceKm })),
         amenityIds: p.amenities.map((a) => a.amenityId),
         facilityIds: p.facilities.map((a) => a.facilityId),
         experienceIds: p.experiences.map((a) => a.experienceId),

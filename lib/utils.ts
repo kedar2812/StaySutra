@@ -34,6 +34,7 @@ export function formatDate(value: string | Date): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   }).format(d);
 }
 

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, EmptyState, FadeImage, Field, Input, PageHeader, PhotoBadge, SaveButton, Switch, Textarea } from "@/components/admin/ui";
+import { Button, Card, EmptyState, FadeImage, Field, Input, NumberInput, PageHeader, PhotoBadge, SaveButton, Switch, Textarea } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { MediaPicker, type Picked } from "@/components/admin/media-picker";
 import { safe } from "@/lib/connection";
 import * as server from "./actions";
@@ -25,13 +26,15 @@ export interface Dest {
   rideNote: string;
   roadNote: string;
   isFeatured: boolean;
+  metaTitle: string;
+  metaDescription: string;
   sortOrder: number;
   tile: Photo;
   hero: Photo;
   stays: number;
 }
 
-const BLANK: Omit<Dest, "id" | "stays"> = { name: "", slug: "", state: "Maharashtra", shortIntro: "", description: "", bestSeason: "", rideNote: "", roadNote: "", isFeatured: false, sortOrder: 99, tile: null, hero: null };
+const BLANK: Omit<Dest, "id" | "stays"> = { name: "", slug: "", state: "Maharashtra", shortIntro: "", description: "", bestSeason: "", rideNote: "", roadNote: "", metaTitle: "", metaDescription: "", isFeatured: false, sortOrder: 99, tile: null, hero: null };
 
 /** Each destination is a page on the website — add a place and its page exists. */
 export function DestinationBoard({ destinations }: { destinations: Dest[] }) {
@@ -94,14 +97,15 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
   const [picking, setPicking] = useState<"tile" | "hero" | null>(null);
   const set = <K extends keyof Dest>(k: K, v: Dest[K]) => setD((cur) => ({ ...cur, [k]: v }));
   const dirty = JSON.stringify(d) !== JSON.stringify(dest ?? { ...BLANK, id: "", stays: 0 });
+  useUnsaved(dirty && !busy);
 
   const save = async () => {
     setBusy(true);
     const res = await saveDestination({ ...d, id: dest?.id, tileMediaId: d.tile?.id ?? null, heroMediaId: d.hero?.id ?? null });
-    setBusy(false);
     if (!res.ok) {
+      setBusy(false);
       setErrors(res.fields ?? {});
-      return toast({ kind: "error", title: res.error });
+      return toast({ kind: "error", title: res.error, body: Object.values(res.fields ?? {})[0] });
     }
     toast({ title: dest ? "Saved" : `${d.name} is live`, body: `staysutra.in/destinations/${res.data.slug}` });
     onDone();
@@ -148,8 +152,8 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
           <Input value={d.state} onChange={(e) => set("state", e.target.value)} />
         </Field>
       </div>
-      <Field label="Web address" hint={`staysutra.in/destinations/${d.slug || "…"}`} error={errors.slug}>
-        <Input value={d.slug} onChange={(e) => set("slug", e.target.value)} />
+      <Field label="Web address" hint={`staysutra.in/destinations/${d.slug || "…"}${dest && d.slug !== dest.slug ? ". The old address will redirect here." : ""}`} error={errors.slug}>
+        <Input value={d.slug} onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} />
       </Field>
       <Field label="In one sentence" count={d.shortIntro.length} max={200} error={errors.shortIntro}>
         <Textarea value={d.shortIntro} onChange={(e) => set("shortIntro", e.target.value)} className="min-h-[4.5rem]" />
@@ -162,7 +166,7 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
           <Input value={d.bestSeason} onChange={(e) => set("bestSeason", e.target.value)} placeholder="October to February" />
         </Field>
         <Field label="Order on the site">
-          <Input type="number" value={d.sortOrder} onChange={(e) => set("sortOrder", Number(e.target.value) || 0)} />
+          <NumberInput value={d.sortOrder} min={0} max={999} onChange={(n) => set("sortOrder", n)} />
         </Field>
       </div>
       <Field label="The road there" count={d.roadNote.length} max={400}>
@@ -170,6 +174,12 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
       </Field>
       <Field label="Riding note" count={d.rideNote.length} max={400}>
         <Textarea value={d.rideNote} onChange={(e) => set("rideNote", e.target.value)} className="min-h-[4.5rem]" />
+      </Field>
+      <Field label="Search title" hint="What Google shows. Empty = written for you." count={d.metaTitle.length} max={70} error={errors.metaTitle}>
+        <Input value={d.metaTitle} onChange={(e) => set("metaTitle", e.target.value)} />
+      </Field>
+      <Field label="Search description" count={d.metaDescription.length} max={170} error={errors.metaDescription}>
+        <Textarea value={d.metaDescription} onChange={(e) => set("metaDescription", e.target.value)} className="min-h-[4.5rem]" />
       </Field>
       <Switch checked={d.isFeatured} onChange={(v) => set("isFeatured", v)} label="Featured" description="Listed first wherever destinations are shown." />
 
@@ -179,7 +189,9 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
             variant="danger"
             icon="trash"
             onClick={async () => {
+              setBusy(true);
               const res = await archiveDestination(dest.id);
+              setBusy(false);
               if (!res.ok) return toast({ kind: "error", title: "Not removed", body: res.error });
               onDone();
               router.refresh();

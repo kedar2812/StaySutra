@@ -4,6 +4,7 @@ import { Badge, ButtonLink, Card, CardHeader, EmptyState } from "@/components/ad
 import { ActivityFeed, NightsTimeline, SetupCard, StatTile, type Lane } from "@/components/admin/overview";
 import { can, requireUser } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
+import { emailOn, MAIL_PROBLEM } from "@/lib/server/notify";
 import { CHANNELS, SOURCE_COLOR, type ChannelKey } from "@/lib/calendar/channels";
 import { addDays, nightsBetween, shortDay, todayIST } from "@/lib/calendar/dates";
 
@@ -21,17 +22,18 @@ const WEEKS = 12;
  * Overview — what needs doing now, then how the next month looks. Not vanity
  * analytics: every figure links to the list behind it. DPR §10.1
  */
-export default async function OverviewPage() {
+export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const user = await requireUser();
+  const { denied } = await searchParams;
   const today = todayIST();
   const horizon = addDays(today, 30);
-  const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
-  const lastMonthStart = new Date(monthStart);
-  lastMonthStart.setUTCMonth(lastMonthStart.getUTCMonth() - 1);
+  const monthStart = new Date(`${today.slice(0, 7)}-01T00:00:00+05:30`);
+  const lastMonthStart = new Date(`${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01T00:00:00+05:30`);
   const trendStart = new Date(`${addDays(today, -7 * WEEKS + 1)}T00:00:00Z`);
   const canEnquiries = can(user.role, "enquiry.manage");
+  const canRequests = can(user.role, "submission.manage");
 
-  const [properties, newCount, thisMonth, lastMonth, blocks, feeds, activity, missingAlt, publishedStories, recentEnquiries] = await Promise.all([
+  const [properties, newCount, thisMonth, lastMonth, blocks, feeds, activity, missingAlt, publishedStories, recentEnquiries, requests, mailProblem, topStays] = await Promise.all([
     db.property.findMany({
       where: { deletedAt: null },
       orderBy: [{ status: "asc" }, { name: "asc" }],
@@ -54,6 +56,11 @@ export default async function OverviewPage() {
     db.media.count({ where: { alt: "", isDecorative: false } }),
     db.story.count({ where: { status: "PUBLISHED", deletedAt: null } }),
     db.enquiry.findMany({ where: { createdAt: { gte: trendStart }, deletedAt: null }, select: { createdAt: true } }),
+    canRequests ? db.ownerSubmission.count({ where: { status: "PENDING" } }) : 0,
+    db.siteSetting.findUnique({ where: { key: MAIL_PROBLEM } }),
+    can(user.role, "analytics.view")
+      ? db.siteHit.groupBy({ by: ["propertyId"], where: { kind: "PAGEVIEW", propertyId: { not: null }, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } }, _count: true, orderBy: { _count: { propertyId: "desc" } }, take: 3 })
+      : [],
   ]);
   const canAnalytics = can(user.role, "analytics.view");
   const web = canAnalytics
@@ -132,7 +139,7 @@ export default async function OverviewPage() {
 
   // Setup — the few things that make the rest work, shown as progress.
   const setup = [
-    { done: connected.length > 0, label: "Connect the Airbnb calendar", hint: "Paste Airbnb’s export link so booked nights block here.", href: "/dashboard/calendar" },
+    { done: connected.length > broken.length, label: "Connect the Airbnb calendar", hint: "Paste Airbnb’s export link so booked nights block here.", href: "/dashboard/calendar" },
     { done: feeds.some((f) => f.lastExportedAt), label: "Give Airbnb the StaySutra calendar", hint: "So nights confirmed here are blocked on Airbnb too.", href: "/dashboard/calendar" },
     { done: properties.every((p) => p.checkInTime), label: "Set check-in and check-out times", hint: "Guests look for these first.", href: "/dashboard/properties" },
     {
@@ -168,6 +175,27 @@ export default async function OverviewPage() {
         </div>
       </header>
 
+      {denied && (
+        <p role="status" className="mb-4 flex items-center gap-3 rounded-[16px] bg-caution/12 px-4 py-3 text-callout font-medium text-caution-text">
+          <AdminIcon name="lock" size={18} className="shrink-0" />
+          Your account can’t open that page. The owner can change this under Team.
+        </p>
+      )}
+      {(requests > 0 || (mailProblem && emailOn())) && (
+        <div className="mb-4 space-y-2">
+          {requests > 0 && (
+            <Notice href="/dashboard/submissions" icon="door">
+              {requests === 1 ? "An owner has asked you to list their property." : `${requests} owners have asked you to list their properties.`}
+            </Notice>
+          )}
+          {mailProblem && emailOn() && canEnquiries && (
+            <Notice href="/dashboard/enquiries" icon="alert" warn>
+              The last enquiry email could not be sent. Every enquiry is still here.
+            </Notice>
+          )}
+        </div>
+      )}
+
       <section aria-label="At a glance" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         {canEnquiries && (
           <StatTile
@@ -180,9 +208,9 @@ export default async function OverviewPage() {
           />
         )}
         <StatTile
-          href="/dashboard/enquiries"
+          href={canEnquiries ? "/dashboard/enquiries" : "/dashboard/properties"}
           icon="sparkle"
-          label="This month"
+          label="Enquiries this month"
           value={thisMonth}
           note={lastMonth || thisMonth ? `${delta >= 0 ? "+" : "−"}${Math.abs(delta)} vs last month` : "First month on record"}
           noteTone={delta > 0 ? "up" : delta < 0 ? "down" : "neutral"}
@@ -296,6 +324,20 @@ export default async function OverviewPage() {
                   </div>
                 ))}
               </dl>
+              {topStays.length > 0 && (
+                <ul className="mt-4 space-y-1.5 border-t border-line pt-3.5 text-subhead">
+                  <li className="text-footnote text-fg-3">Most viewed stays, last 30 days</li>
+                  {topStays.map((t) => {
+                    const stay = properties.find((p) => p.id === t.propertyId);
+                    return stay ? (
+                      <li key={t.propertyId} className="flex justify-between gap-3 text-fg">
+                        <span className="truncate">{stay.name}</span>
+                        <span className="tabular-nums text-fg-3">{t._count.toLocaleString("en-IN")}</span>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              )}
             </Link>
           )}
 
@@ -318,6 +360,16 @@ export default async function OverviewPage() {
   );
 }
 
+function Notice({ href, icon, warn, children }: { href: string; icon: "door" | "alert"; warn?: boolean; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={`flex items-center gap-3 rounded-[16px] px-4 py-3 text-callout font-medium transition-colors ${warn ? "bg-caution/12 text-caution-text hover:bg-caution/18" : "bg-panel text-fg shadow-tile hover:shadow-pop"}`}>
+      <AdminIcon name={icon} size={18} className={warn ? "" : "text-accent-text"} />
+      <span className="min-w-0 flex-1">{children}</span>
+      <AdminIcon name="chevronRight" size={16} className="opacity-50" />
+    </Link>
+  );
+}
+
 function Stat({ label, value, dot }: { label: string; value: number; dot: string }) {
   return (
     <div className="rounded-[16px] bg-fill p-3.5">
@@ -337,5 +389,5 @@ function ago(date: Date): string {
   const h = Math.round(m / 60);
   if (h < 24) return `${h} h ago`;
   const d = Math.round(h / 24);
-  return d < 7 ? `${d} d ago` : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(date);
+  return d < 7 ? `${d} d ago` : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(date);
 }

@@ -78,6 +78,8 @@ const blockSchema = z.object({
   start: z.string().refine(isIsoDate, "Pick a start date"),
   end: z.string().refine(isIsoDate, "Pick an end date"),
   note: z.string().trim().max(200).optional(),
+  /** Undoing the release of a confirmed guest’s nights gives them back to that guest. */
+  enquiryId: z.string().nullish(),
 });
 
 export async function addBlock(input: z.input<typeof blockSchema>) {
@@ -94,10 +96,12 @@ export async function addBlock(input: z.input<typeof blockSchema>) {
       b.end,
       existing.map((e) => ({ start: e.startDate.toISOString().slice(0, 10), end: e.endDate.toISOString().slice(0, 10) })),
     );
+    const enquiry = b.enquiryId ? await db.enquiry.findFirst({ where: { id: b.enquiryId, propertyId: b.propertyId, status: "CONVERTED", calendarBlock: null }, select: { id: true } }) : null;
     const block = await db.calendarBlock.create({
       data: {
         propertyId: b.propertyId,
-        source: "MANUAL",
+        source: enquiry ? "ENQUIRY" : "MANUAL",
+        enquiryId: enquiry?.id ?? null,
         startDate: new Date(`${b.start}T00:00:00Z`),
         endDate: new Date(`${b.end}T00:00:00Z`),
         note: b.note || null,
@@ -120,6 +124,7 @@ export async function removeBlock(id: string) {
     await logActivity(user, "calendar.unblock", "CalendarBlock", id, `${user.name} reopened ${block.startDate.toISOString().slice(0, 10)}`);
     publishCalendar();
     return {
+      enquiryId: block.enquiryId,
       propertyId: block.propertyId,
       start: block.startDate.toISOString().slice(0, 10),
       end: block.endDate.toISOString().slice(0, 10),

@@ -16,7 +16,8 @@ export default async function StoriesPage() {
     include: { coverMedia: true, category: true },
   });
   const drafts = stories.filter((s) => s.status === "DRAFT").length;
-  const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
   return (
     <>
@@ -51,8 +52,8 @@ export default async function StoriesPage() {
                       <span>Edited {fmt.format(s.updatedAt)}</span>
                     </p>
                   </div>
-                  <Badge tone={s.status === "PUBLISHED" ? "ok" : "neutral"} dot>
-                    {s.status === "PUBLISHED" ? "Live" : "Draft"}
+                  <Badge tone={s.status !== "PUBLISHED" ? "neutral" : s.publishedAt && s.publishedAt > now ? "info" : "ok"} dot>
+                    {s.status !== "PUBLISHED" ? "Draft" : s.publishedAt && s.publishedAt > now ? `Live on ${fmt.format(s.publishedAt)}` : "Live"}
                   </Badge>
                   <AdminIcon name="chevronRight" size={16} className="hidden shrink-0 text-fg-4 sm:block" />
                 </Link>

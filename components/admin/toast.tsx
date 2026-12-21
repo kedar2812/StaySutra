@@ -48,7 +48,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[90] flex flex-col items-center gap-2 px-3 lg:bottom-5 lg:left-auto lg:right-5 lg:items-end lg:px-0"
+        // Clear of the buttons a message is about: on a desktop to the left, away from sheets, which open on the
+        // right; and above any bar (marked data-bar) that has risen from the bottom.
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-[90] flex flex-col items-center gap-2 px-3 max-lg:[body:has([data-bar])_&]:bottom-[17rem] lg:bottom-5 lg:left-[17.5rem] lg:right-auto lg:items-start lg:px-0 lg:[body:has([data-bar])_&]:bottom-28"
       >
         <AnimatePresence initial={false}>
           {toasts.map((t) => (

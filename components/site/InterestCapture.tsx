@@ -1,5 +1,6 @@
 "use client";
 
+import { cleanPhone, PHONE_HINT } from "@/lib/phone";
 import { useState } from "react";
 import { Button } from "@/components/primitives/Button";
 import { Field, Honeypot } from "@/components/primitives/Field";
@@ -60,8 +61,8 @@ export function InterestCapture({
     e.preventDefault();
     setError(null);
 
-    if (!/^(\+?91[\s-]?)?[6-9]\d{9}$/.test(phone.trim())) {
-      setError("Enter a 10-digit Indian mobile number");
+    if (!cleanPhone(phone)) {
+      setError(PHONE_HINT);
       return;
     }
     if (name.trim().length < 2) {
@@ -113,7 +114,7 @@ export function InterestCapture({
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
         autoComplete="tel"
-        placeholder="10-digit number"
+        placeholder="98765 43210"
         error={error ?? undefined}
       />
       <Button type="submit" size="sm" disabled={busy} icon="arrowRight">

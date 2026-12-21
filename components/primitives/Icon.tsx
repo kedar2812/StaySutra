@@ -393,6 +393,13 @@ export function Icon({ name, size = 24, label, className, ...rest }: IconProps) 
   );
 }
 
+/** The icons that suit an amenity, a facility or a kind of stay, for the picker in Dashboard → Lists. */
+export const LIST_ICONS: IconName[] = [
+  "check", "wifi", "pool", "kitchen", "meals", "ac", "pets", "bed", "bath", "guests", "bonfire", "trek", "view", "beach", "mountain", "villa", "farmhouse",
+  "resort", "homestay", "highway", "parking", "motorcycle", "helmet", "route", "compass", "fuel", "wrench", "wash", "shield", "clock", "headset", "camera",
+  "heart", "star", "book", "community", "phone",
+];
+
 /** Maps a database `iconKey` to an icon, falling back to a neutral mark. */
 export function iconFor(key: string | null | undefined): IconName {
   if (key && key in paths) return key as IconName;

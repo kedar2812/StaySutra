@@ -1,9 +1,15 @@
 import { syncAllFeeds } from "./lib/server/calendar";
+import { replayIntakeLog } from "./lib/server/intake";
 import { work as convertVideos } from "./lib/server/video";
 
 /** Carries on with any video a restart interrupted. */
 export function resumeVideos() {
   if (process.env.DATABASE_URL && !process.env.VERCEL) setTimeout(() => void convertVideos(), 10_000).unref?.();
+}
+
+/** Saves any form that arrived while the database was down. */
+export function recoverForms() {
+  if (process.env.DATABASE_URL && !process.env.VERCEL) setTimeout(() => void replayIntakeLog().catch((e) => console.error("[intake] replay failed", e)), 5_000).unref?.();
 }
 
 /** Keeps every connected calendar fresh. Started once, by instrumentation.ts. */

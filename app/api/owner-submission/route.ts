@@ -1,11 +1,14 @@
 import { after, NextResponse } from "next/server";
-import { mkdir, statfs, writeFile } from "node:fs/promises";
+import { mkdir, rm, statfs, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { extname, join } from "node:path";
 import { ownerSubmissionSchema, refCode } from "@/lib/validation";
 import { appendEnquiry } from "@/lib/server/enquiry-log";
 import { clientIp, rateLimit } from "@/lib/server/rate-limit";
-import { notifyTeam } from "@/lib/server/notify";
+import { db, hasDatabase } from "@/lib/server/db";
+import { assetRows, submissionRow, type StoredFile } from "@/lib/server/intake";
+import { notifyTeam, thankOwner } from "@/lib/server/notify";
+import { withRefCode } from "@/lib/server/ref";
 import { env, inr } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -22,16 +25,11 @@ const MIN_FREE_BYTES = 8 * 1024 ** 3;
 /**
  * Owner submission intake.
  *
- * Files land under UPLOAD_DIR with randomised storage keys — outside the web
- * root, so no document is ever reachable by URL. Documents go in their own
- * subtree and will be served in Phase 2 only through an authenticated streaming
- * route with a short-lived signed token.
- *
- * Still to wire in P1-12, alongside the database:
- *   - sharp re-encode of every image, which also strips EXIF and any payload
- *   - Prisma write to OwnerSubmission + SubmissionAsset
- *   - confirmation email to the owner
- * DPR §7.8, §11
+ * Files land under UPLOAD_DIR/submissions with randomised names, outside the
+ * web root and outside what /library serves, so no document is ever reachable
+ * by a public address. The dashboard's Owner requests screen reads them through
+ * a signed-in route. If the database is down the form goes to the log instead
+ * and is saved when the server next starts. DPR §7.8, §10.5, §11
  */
 export async function POST(request: Request) {
   const ip = clientIp(request.headers);
@@ -94,16 +92,29 @@ export async function POST(request: Request) {
     if (!(await matchesType(f))) return NextResponse.json({ error: "bad_file" }, { status: 422 });
   }
 
-  const code = refCode("SP");
+  const from = { ip, userAgent: request.headers.get("user-agent") };
   const uploadDir = env(process.env.UPLOAD_DIR, join(process.cwd(), ".data", "uploads"));
 
-  const stored: { kind: string; key: string; originalName: string; bytes: number }[] = [];
+  const stored: StoredFile[] = [];
+  let code = refCode("SP");
+  let id: string | null = null;
 
   try {
     // Strangers must not be able to fill the disk the database lives on.
     await mkdir(uploadDir, { recursive: true });
     const disk = await statfs(uploadDir);
     if (disk.bavail * disk.bsize < MIN_FREE_BYTES) throw new Error("disk nearly full, refusing uploads");
+
+    // The row comes first, so the reference is known to be free.
+    if (hasDatabase()) {
+      try {
+        const made = await withRefCode("SP", (ref) => db.ownerSubmission.create({ data: { ...submissionRow(parsed.data, from), refCode: ref }, select: { id: true } }));
+        code = made.code;
+        id = made.row.id;
+      } catch (error) {
+        console.error("[owner-submission] database write failed, falling back to the log", error);
+      }
+    }
 
     for (const [kind, list] of [
       ["photos", photos],
@@ -119,21 +130,19 @@ export async function POST(request: Request) {
           kind: kind === "photos" ? "PHOTO" : "DOCUMENT",
           key: `submissions/${code}/${kind}/${key}`,
           originalName: file.name,
+          mimeType: file.type,
           bytes: file.size,
         });
       }
     }
 
-    await appendEnquiry({
-      type: "OWNER_SUBMISSION",
-      refCode: code,
-      ...parsed.data,
-      assets: stored,
-      ip,
-      userAgent: request.headers.get("user-agent"),
-    });
+    if (id) await db.submissionAsset.createMany({ data: assetRows(stored).map((a) => ({ ...a, submissionId: id! })) });
+    else await appendEnquiry({ type: "OWNER_SUBMISSION", refCode: code, ...parsed.data, assets: stored, ...from });
   } catch (error) {
     console.error("[owner-submission] persist failed", { refCode: code, error });
+    // The owner is told it failed and will send it again: leave nothing half-saved.
+    if (id) await db.ownerSubmission.delete({ where: { id } }).catch(() => {});
+    await rm(join(uploadDir, "submissions", code), { recursive: true, force: true }).catch(() => {});
     return NextResponse.json({ error: "server_error" }, { status: 500 });
   }
 
@@ -158,8 +167,10 @@ export async function POST(request: Request) {
       message: o.notes,
       guest: { name: o.ownerName, phone: o.ownerPhone, email: o.ownerEmail },
       refCode: code,
+      path: id ? `/dashboard/submissions?open=${id}` : "/dashboard/submissions",
     }),
   );
+  after(() => thankOwner({ name: o.ownerName, email: o.ownerEmail, property: o.propertyName, refCode: code }));
 
   return NextResponse.json({ refCode: code });
 }

@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, ButtonLink } from "@/components/primitives/Button";
 import { Field, Honeypot, TextArea } from "@/components/primitives/Field";
 import { Icon } from "@/components/primitives/Icon";
-import { enquirySchema, type EnquiryInput } from "@/lib/validation";
+import { enquirySchema, type EnquiryDraft, type EnquiryInput } from "@/lib/validation";
 import { waDate, whatsappLink } from "@/lib/site";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -21,9 +21,6 @@ type Source = "PROPERTY" | "DESTINATION" | "CONTACT" | "GENERAL";
  * The enquiry form. Validates on blur against the same Zod schema the server
  * action re-checks, cannot be double-submitted, and replaces itself in place
  * with the reference code and a WhatsApp handoff. DPR §6.1
- *
- * The server action, Turnstile, rate limiting and the notification email land
- * with the database in P1-11 — the contract and the states are already here.
  */
 export function EnquiryForm({
   source,
@@ -56,7 +53,7 @@ export function EnquiryForm({
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<EnquiryInput>({
+  } = useForm<EnquiryDraft, unknown, EnquiryInput>({
     resolver: zodResolver(enquirySchema),
     mode: "onBlur",
     defaultValues: { source, propertySlug, destinationSlug, company: "" },

@@ -8,6 +8,7 @@ import { Badge, Button, Card, EmptyState, FadeImage, Field, Input, PageHeader, P
 import { AdminIcon } from "@/components/admin/icons";
 import { ConfirmDialog, Sheet, usePortalTarget } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
+import { useUnsaved } from "@/components/admin/unsaved";
 import { UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
@@ -16,6 +17,7 @@ import * as server from "./actions";
 import { type MediaItem } from "./actions";
 
 const deleteMedia = safe(server.deleteMedia);
+const deleteUnusedMedia = safe(server.deleteUnusedMedia);
 const updateMedia = safe(server.updateMedia);
 
 type Filter = "all" | "missing" | "unused" | string;
@@ -30,8 +32,11 @@ type Filter = "all" | "missing" | "unused" | string;
  */
 export function MediaLibrary({ initial, initialFilter }: { initial: MediaItem[]; initialFilter: Filter }) {
   const router = useRouter();
+  const toast = useToast();
+  const [clearing, setClearing] = useState(false);
   const [items, setItems] = useState(initial);
   const [filter, setFilter] = useState<Filter>(initialFilter);
+  useEffect(() => setFilter(initialFilter), [initialFilter]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<MediaItem | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -93,6 +98,29 @@ export function MediaLibrary({ initial, initialFilter }: { initial: MediaItem[];
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search descriptions and file names" leading={<AdminIcon name="search" size={15} />} aria-label="Search photos" />
         </div>
       </div>
+
+      {filter === "unused" && shown.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-fill px-4 py-3">
+          <p className="text-subhead text-fg-2">Nothing on the website or in the dashboard uses {shown.length === 1 ? "this photo" : "these photos"}.</p>
+          <Button size="sm" variant="danger" icon="trash" onClick={() => setClearing(true)}>
+            Delete {shown.length === 1 ? "it" : `all ${shown.length}`}
+          </Button>
+        </div>
+      )}
+      <ConfirmDialog
+        open={clearing}
+        title={`Delete ${shown.length} ${shown.length === 1 ? "photo" : "photos"}?`}
+        body="They are removed from the library for good. Any that has been put to use meanwhile is kept."
+        confirmLabel="Delete"
+        onCancel={() => setClearing(false)}
+        onConfirm={async () => {
+          const res = await deleteUnusedMedia(shown.map((m) => m.id));
+          setClearing(false);
+          if (!res.ok) return toast({ kind: "error", title: "Not deleted", body: res.error });
+          toast({ title: `${res.data.deleted} ${res.data.deleted === 1 ? "photo" : "photos"} deleted` });
+          router.refresh();
+        }}
+      />
 
       {shown.length || uploads.length ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
@@ -224,13 +252,16 @@ function MediaForm({ item, folders, onChange, onDeleted }: { item: MediaItem; fo
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const dirty = alt !== item.alt || decorative !== item.isDecorative || folder !== (item.folder ?? "");
+  useUnsaved(dirty && !busy);
 
   const save = async () => {
     setBusy(true);
     const res = await updateMedia({ id: item.id, alt, isDecorative: decorative, folder });
     setBusy(false);
     if (!res.ok) return toast({ kind: "error", title: res.error });
-    onChange({ ...item, alt, isDecorative: decorative, folder: folder || null });
+    setAlt(alt.trim());
+    setFolder(folder.trim());
+    onChange({ ...item, alt: alt.trim(), isDecorative: decorative, folder: folder.trim() || null });
     toast({ title: "Saved" });
   };
 
@@ -242,7 +273,7 @@ function MediaForm({ item, folders, onChange, onDeleted }: { item: MediaItem; fo
       <div className="flex flex-wrap gap-1.5">
         {item.uses ? <Badge tone="ok" dot>Used in {item.uses} {item.uses === 1 ? "place" : "places"}</Badge> : <Badge>Not used yet</Badge>}
         {item.folder && <Badge>{item.folder}</Badge>}
-        <Badge>{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(item.createdAt))}</Badge>
+        <Badge>{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(item.createdAt))}</Badge>
       </div>
       <Field label="Description" hint="What a person would see. Used by Google and by screen readers." count={alt.length} max={200}>
         <Textarea value={alt} onChange={(e) => setAlt(e.target.value)} className="min-h-[5rem]" placeholder="The private pool at dusk, with string lights over the lawn" />

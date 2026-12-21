@@ -17,6 +17,8 @@ export interface Picked {
   id: string;
   src: string;
   alt: string;
+  width?: number;
+  height?: number;
 }
 
 /**
@@ -221,7 +223,7 @@ export function MediaPicker({
 
   const confirm = () => {
     const byId = new Map((items ?? []).map((m) => [m.id, m]));
-    onPick(selected.map((id) => byId.get(id)!).filter(Boolean).map((m) => ({ id: m.id, src: m.src, alt: m.alt })));
+    onPick(selected.map((id) => byId.get(id)!).filter(Boolean).map((m) => ({ id: m.id, src: m.src, alt: m.alt, width: m.width, height: m.height })));
     onClose();
   };
 

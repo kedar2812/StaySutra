@@ -13,7 +13,7 @@ const pick = z.enum(["keep", "replace"]);
 const schema = z.object({
   password: z.string(),
   source: z.union([z.object({ upload: z.string() }), z.object({ backup: z.string() })]),
-  choices: z.object({ groups: z.record(pick), items: z.record(pick), duplicates: z.enum(["skip", "both"]) }),
+  choices: z.object({ groups: z.record(z.string(), pick), items: z.record(z.string(), pick), duplicates: z.enum(["skip", "both"]) }),
 });
 
 /** Puts a backup back, with the answers given for everything that was already here. */

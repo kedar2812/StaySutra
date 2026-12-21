@@ -66,6 +66,17 @@ export async function setEnquiryStatus(id: string, status: EnquiryStatus) {
   });
 }
 
+/** Who on the team is looking after this one. */
+export async function assignEnquiry(id: string, userId: string | null) {
+  return run(async () => {
+    const me = await authorize("enquiry.manage");
+    const to = userId ? await db.user.findFirst({ where: { id: userId, isActive: true, role: { in: ["OWNER", "MANAGER"] } }, select: { id: true, name: true } }) : null;
+    if (userId && !to) throw new UserError("That person can’t look after enquiries.");
+    const e = await db.enquiry.update({ where: { id }, data: { assignedToId: to?.id ?? null } });
+    await logActivity(me, "enquiry.assign", "Enquiry", id, to ? `${me.name} gave ${e.name}’s enquiry to ${to.name}` : `${me.name} left ${e.name}’s enquiry unassigned`);
+  });
+}
+
 export async function addNote(id: string, body: string) {
   return run(async () => {
     const user = await authorize("enquiry.manage");

@@ -40,8 +40,6 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY}
       ENQUIRY_NOTIFY_EMAIL: ${ENQUIRY_NOTIFY_EMAIL}
       ENQUIRY_FROM_EMAIL: ${ENQUIRY_FROM_EMAIL:-}
-      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY}
-      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY}
       NEXT_PUBLIC_GA4_ID: ${NEXT_PUBLIC_GA4_ID}
       # iCal sync runs inside the app every CALENDAR_SYNC_MINUTES (default 15).
       # CRON_SECRET guards /api/cron/calendar-sync for a manual or external nudge.

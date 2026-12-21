@@ -164,7 +164,7 @@ function OwnerFormSteps() {
 
   const validate = useCallback(
     (index: number): boolean => {
-      const collect = (issues: { path: (string | number)[]; message: string }[]) => {
+      const collect = (issues: { path: PropertyKey[]; message: string }[]) => {
         const next: Errors = {};
         for (const issue of issues) {
           const key = issue.path[0];

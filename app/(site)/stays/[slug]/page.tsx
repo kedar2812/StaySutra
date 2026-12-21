@@ -24,7 +24,8 @@ import { StayReviews } from "@/components/site/GuestReviews";
 import { stayReviews } from "@/lib/server/reviews";
 import { stayVideos } from "@/lib/server/stay-videos";
 import { getBlockedRanges, getCalendarStatus } from "@/lib/server/calendar";
-import { db, hasDatabase } from "@/lib/server/db";
+import { hasDatabase } from "@/lib/server/db";
+import { movedTo } from "@/lib/server/redirects";
 import { getContent } from "@/lib/content";
 import { breadcrumbSchema, lodgingSchema, stayMeta, videoSchema } from "@/lib/seo";
 import { waMessage, whatsappLink } from "@/lib/site";
@@ -73,10 +74,8 @@ export default async function PropertyPage({
   const p = getProperty(slug);
   if (!p) {
     // A renamed live page leaves its old address behind as a permanent redirect.
-    if (hasDatabase()) {
-      const moved = await db.slugRedirect.findUnique({ where: { entity_fromSlug: { entity: "property", fromSlug: slug } } });
-      if (moved) permanentRedirect(`/stays/${moved.toSlug}`);
-    }
+    const moved = await movedTo("property", slug);
+    if (moved && getProperty(moved)) permanentRedirect(`/stays/${moved}`);
     notFound();
   }
 

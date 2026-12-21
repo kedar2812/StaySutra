@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Avatar, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Switch } from "@/components/admin/ui";
+import { Avatar, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select, Switch } from "@/components/admin/ui";
 import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
@@ -13,6 +13,7 @@ import { safe } from "@/lib/connection";
 import * as server from "./actions";
 
 const inviteUser = safe(server.inviteUser);
+const olderActivity = safe(server.olderActivity);
 const resetLink = safe(server.resetLink);
 const signOutEverywhere = safe(server.signOutEverywhere);
 const updateUser = safe(server.updateUser);
@@ -44,16 +45,38 @@ const ENTITY_ICON: Record<string, AdminIconName> = {
   Destination: "map",
   SiteSection: "content",
   SiteSetting: "settings",
+  OwnerSubmission: "door",
+  List: "lists",
+  StudioPhoto: "camera",
+  Review: "star",
+  Backup: "cloud",
   User: "user",
 };
 
+interface Entry {
+  id: string;
+  summary: string;
+  entity: string;
+  by: string | null;
+  at: string;
+}
+
 /** Who can sign in, what they can change, and every change anyone has made. DPR §10.9 */
-export function TeamBoard({ meId, users, activity }: { meId: string; users: Member[]; activity: { id: string; summary: string; entity: string; at: string }[] }) {
+export function TeamBoard({ meId, users, activity: recent }: { meId: string; users: Member[]; activity: Entry[] }) {
+  const toast = useToast();
+  const [older, setOlder] = useState<Entry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [end, setEnd] = useState(recent.length < 60);
+  const [who, setWho] = useState("");
+  const activity = useMemo(() => [...recent, ...older.filter((o) => !recent.some((r) => r.id === o.id))], [recent, older]);
+  const people = useMemo(() => [...new Set(activity.map((a) => a.by).filter((n): n is string => Boolean(n)))].sort(), [activity]);
   const [invite, setInvite] = useState(false);
-  const [open, setOpen] = useState<Member | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Looked up each time, so the sheet shows a change the moment it is made.
+  const open = users.find((u) => u.id === openId) ?? null;
   const [entity, setEntity] = useState("all");
   const entities = useMemo(() => [...new Set(activity.map((a) => a.entity))], [activity]);
-  const shown = activity.filter((a) => entity === "all" || a.entity === entity);
+  const shown = useMemo(() => activity.filter((a) => (entity === "all" || a.entity === entity) && (!who || a.by === who)), [activity, entity, who]);
   const byDay = useMemo(() => {
     const out: { day: string; items: typeof shown }[] = [];
     for (const a of shown) {
@@ -85,7 +108,7 @@ export function TeamBoard({ meId, users, activity }: { meId: string; users: Memb
             <ul className="divide-y divide-line">
               {users.map((u) => (
                 <li key={u.id}>
-                  <button type="button" onClick={() => setOpen(u)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-fill sm:px-5">
+                  <button type="button" onClick={() => setOpenId(u.id)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-fill sm:px-5">
                     <span className={cn("relative", !u.isActive && "opacity-40")}>
                       <Avatar name={u.name} size={42} />
                     </span>
@@ -95,7 +118,7 @@ export function TeamBoard({ meId, users, activity }: { meId: string; users: Memb
                         {u.id === meId && <span className="rounded-full bg-fill-2 px-1.5 py-px text-caption font-semibold text-fg-3">You</span>}
                       </span>
                       <span className="block truncate text-subhead text-fg-3">
-                        {u.email} · {u.lastLoginAt ? `last in ${new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(u.lastLoginAt))}` : "has not signed in"}
+                        {u.email} · {u.lastLoginAt ? `last in ${new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(u.lastLoginAt))}` : "has not signed in"}
                       </span>
                     </span>
                     {!u.isActive ? <Badge tone="err">Off</Badge> : <Badge tone={u.role === "OWNER" ? "gold" : "neutral"}>{ROLES.find((r) => r.value === u.role)?.label}</Badge>}
@@ -114,8 +137,20 @@ export function TeamBoard({ meId, users, activity }: { meId: string; users: Memb
             value={entity}
             onChange={setEntity}
             options={[{ value: "all", label: "All" }, ...entities.map((e) => ({ value: e, label: e.replace(/([a-z])([A-Z])/g, "$1 $2") }))]}
-            className="mb-4"
+            className="mb-3"
           />
+          {people.length > 1 && (
+            <div className="mb-4">
+              <Select value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
+                <option value="">Everyone</option>
+                {people.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           {byDay.length ? (
             <div className="d-scroll max-h-[38rem] space-y-5 overflow-y-auto pr-1">
               {byDay.map((g) => (
@@ -129,13 +164,31 @@ export function TeamBoard({ meId, users, activity }: { meId: string; users: Memb
                         </span>
                         <div className="min-w-0 pt-0.5">
                           <p className="text-subhead leading-snug text-fg">{a.summary}</p>
-                          <p className="mt-0.5 text-footnote tabular-nums text-fg-3">{new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" }).format(new Date(a.at))}</p>
+                          <p className="mt-0.5 text-footnote tabular-nums text-fg-3">{new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(a.at))}</p>
                         </div>
                       </li>
                     ))}
                   </ol>
                 </section>
               ))}
+              {!end && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  loading={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    const res = await olderActivity(activity.at(-1)!.at);
+                    setLoading(false);
+                    if (!res.ok) return toast({ kind: "error", title: "Could not load more", body: res.error });
+                    setOlder((all) => [...all, ...res.data]);
+                    if (res.data.length < 60) setEnd(true);
+                  }}
+                >
+                  Show older
+                </Button>
+              )}
             </div>
           ) : (
             <p className="py-8 text-center text-subhead text-fg-3">Nothing yet.</p>
@@ -145,7 +198,7 @@ export function TeamBoard({ meId, users, activity }: { meId: string; users: Memb
       <Sheet open={invite} onClose={() => setInvite(false)} title="Invite someone" subtitle="They get a link to set their own password.">
         {invite && <InviteForm onDone={() => setInvite(false)} />}
       </Sheet>
-      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title={open?.name} subtitle={open?.email}>
+      <Sheet open={Boolean(open)} onClose={() => setOpenId(null)} title={open?.name} subtitle={open?.email}>
         {open && <MemberForm key={open.id} member={open} isMe={open.id === meId} />}
       </Sheet>
     </>
@@ -249,9 +302,13 @@ function MemberForm({ member: m, isMe }: { member: Member; isMe: boolean }) {
   const [link, setLink] = useState<string | null>(null);
   const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, title: string) => {
     const res = await fn();
-    if (!res.ok) return toast({ kind: "error", title: res.error ?? "Failed" });
+    if (!res.ok) {
+      toast({ kind: "error", title: "Not changed", body: res.error });
+      return false;
+    }
     toast({ title });
     router.refresh();
+    return true;
   };
   return (
     <div className="space-y-6">
@@ -260,9 +317,10 @@ function MemberForm({ member: m, isMe }: { member: Member; isMe: boolean }) {
         <RolePicker
           value={role}
           disabled={isMe}
-          onChange={(r) => {
+          onChange={async (r) => {
+            if (r === role) return;
             setRole(r);
-            act(() => updateUser(m.id, { role: r }), "Role changed");
+            if (!(await act(() => updateUser(m.id, { role: r }), "Role changed"))) setRole(role);
           }}
         />
       </div>
@@ -276,7 +334,8 @@ function MemberForm({ member: m, isMe }: { member: Member; isMe: boolean }) {
           icon="lock"
           onClick={async () => {
             const res = await resetLink(m.id);
-            if (res.ok) setLink(res.data.link);
+            if (!res.ok) return toast({ kind: "error", title: "No link made", body: res.error });
+            setLink(res.data.link);
           }}
         >
           New password link
@@ -300,8 +359,9 @@ function dayLabel(iso: string) {
   const d = new Date(iso);
   const today = new Date();
   const y = new Date(Date.now() - 86_400_000);
-  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+  const same = (a: Date, b: Date) => day.format(a) === day.format(b);
   if (same(d, today)) return "Today";
   if (same(d, y)) return "Yesterday";
-  return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(d);
+  return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Kolkata" }).format(d);
 }

@@ -5,11 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Badge, Button, Card, EmptyState, FadeImage, Field, Input, PageHeader, PhotoBadge, Segmented, Spinner, type Tone } from "@/components/admin/ui";
+import { Badge, Button, Card, EmptyState, FadeImage, Field, Input, PageHeader, PhotoBadge, Segmented, Select, Spinner, type Tone } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
+import { useToast } from "@/components/admin/toast";
 import { cn } from "@/lib/utils";
+import { safe } from "@/lib/connection";
+import * as server from "./actions";
 import { createProperty } from "./actions";
+
+const bulkProperties = safe(server.bulkProperties);
 
 export interface BoardProperty {
   id: string;
@@ -26,6 +31,8 @@ export interface BoardProperty {
   photos: number;
   enquiries: number;
   price: string | null;
+  /** The same price as a number, to sort by. */
+  amount: number | null;
   cover: string | null;
   updatedAt: string;
 }
@@ -38,6 +45,16 @@ const STATUS: Record<BoardProperty["status"], { tone: Tone; label: string }> = {
 };
 
 type Filter = "all" | "live" | "drafts";
+type Sort = "status" | "edited" | "name" | "price" | "enquiries";
+type Bulk = Parameters<typeof server.bulkProperties>[1];
+
+const SORTS: Record<Sort, (a: BoardProperty, b: BoardProperty) => number> = {
+  status: () => 0,
+  edited: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  name: (a, b) => a.name.localeCompare(b.name),
+  price: (a, b) => (b.amount ?? -1) - (a.amount ?? -1),
+  enquiries: (a, b) => b.enquiries - a.enquiries,
+};
 const VIEW_KEY = "ss.properties.view";
 
 /**
@@ -45,8 +62,12 @@ const VIEW_KEY = "ss.properties.view";
  * still needs doing written on the card. Search, a filter, and a grid or a
  * compact list, remembered per browser.
  */
-export function PropertyBoard({ properties, canCreate, openNew }: { properties: BoardProperty[]; canCreate: boolean; openNew: boolean }) {
+export function PropertyBoard({ properties, canCreate, canPublish, openNew }: { properties: BoardProperty[]; canCreate: boolean; canPublish: boolean; openNew: boolean }) {
   const router = useRouter();
+  const toast = useToast();
+  const [sort, setSort] = useState<Sort>("status");
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [busy, setBusy] = useState<Bulk | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
@@ -70,12 +91,30 @@ export function PropertyBoard({ properties, canCreate, openNew }: { properties: 
   const live = properties.filter((p) => p.status === "PUBLISHED").length;
   const shown = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return properties.filter(
+    const list = properties.filter(
       (p) =>
         (filter === "all" || (filter === "live" ? p.status === "PUBLISHED" : p.status !== "PUBLISHED")) &&
         (!n || `${p.name} ${p.destination} ${p.city} ${p.category}`.toLowerCase().includes(n)),
     );
-  }, [properties, filter, q]);
+    return [...list].sort(SORTS[sort]);
+  }, [properties, filter, q, sort]);
+
+  const picked = chosen.filter((id) => shown.some((p) => p.id === id));
+  const bulk = async (change: Bulk) => {
+    setBusy(change);
+    const res = await bulkProperties(picked, change);
+    setBusy(null);
+    if (!res.ok) return toast({ kind: "error", title: "Not changed", body: res.error });
+    const { done, skipped } = res.data;
+    const did = { publish: "live", unpublish: "offline", feature: "on the homepage", unfeature: "off the homepage" }[change];
+    toast(
+      skipped.length
+        ? { kind: "error", title: done ? `${done} ${done === 1 ? "is" : "are"} ${did}, ${skipped.length} left` : "Not ready to go live", body: `${skipped.join(", ")}: open ${skipped.length === 1 ? "it" : "each"} to see what is missing.` }
+        : { title: `${done} ${done === 1 ? "stay is" : "stays are"} ${did}` },
+    );
+    setChosen([]);
+    router.refresh();
+  };
 
   const closeNew = () => {
     setCreating(false);
@@ -112,13 +151,24 @@ export function PropertyBoard({ properties, canCreate, openNew }: { properties: 
             <div className="flex-1 sm:max-w-72">
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search properties" leading={<AdminIcon name="search" size={15} />} aria-label="Search properties" />
             </div>
+            {properties.length > 1 && (
+              <div className="w-36 shrink-0">
+                <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
+                  <option value="status">Live first</option>
+                  <option value="edited">Last edited</option>
+                  <option value="name">Name</option>
+                  <option value="price">Price</option>
+                  <option value="enquiries">Enquiries</option>
+                </Select>
+              </div>
+            )}
             <Segmented
               id="property-view"
               value={view}
               onChange={changeView}
               options={[
-                { value: "grid", label: "", icon: "grid" },
-                { value: "list", label: "", icon: "rows" },
+                { value: "grid", label: "", icon: "grid", name: "Cards" },
+                { value: "list", label: "", icon: "rows", name: "List" },
               ]}
             />
           </div>
@@ -152,13 +202,58 @@ export function PropertyBoard({ properties, canCreate, openNew }: { properties: 
         <Card padded={false} className="overflow-hidden">
           <ul className="divide-y divide-line">
             {shown.map((p) => (
-              <li key={p.id}>
-                <PropertyRow p={p} />
+              <li key={p.id} className="flex items-center">
+                {canPublish && (
+                  <label className="grid shrink-0 cursor-pointer place-items-center self-stretch pl-4 sm:pl-5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Choose ${p.name}`}
+                      checked={chosen.includes(p.id)}
+                      onChange={(e) => setChosen((all) => (e.target.checked ? [...all, p.id] : all.filter((x) => x !== p.id)))}
+                      className="size-[18px] cursor-pointer accent-[var(--d-accent)]"
+                    />
+                  </label>
+                )}
+                <div className="min-w-0 flex-1">
+                  <PropertyRow p={p} />
+                </div>
               </li>
             ))}
           </ul>
         </Card>
       )}
+
+      <AnimatePresence>
+        {view === "list" && picked.length > 0 && (
+          <motion.div
+            data-bar
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+            role="region"
+            aria-label="Chosen stays"
+            className="d-glass-float fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-50 mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-[24px] p-2.5 pl-4 lg:bottom-6"
+          >
+            <span className="mr-auto text-callout font-semibold text-fg">{picked.length} chosen</span>
+            <Button size="sm" variant="primary" loading={busy === "publish"} disabled={Boolean(busy)} onClick={() => bulk("publish")}>
+              Publish
+            </Button>
+            <Button size="sm" variant="secondary" loading={busy === "unpublish"} disabled={Boolean(busy)} onClick={() => bulk("unpublish")}>
+              Take offline
+            </Button>
+            <Button size="sm" variant="secondary" loading={busy === "feature"} disabled={Boolean(busy)} onClick={() => bulk("feature")}>
+              Feature
+            </Button>
+            <Button size="sm" variant="secondary" loading={busy === "unfeature"} disabled={Boolean(busy)} onClick={() => bulk("unfeature")}>
+              Stop featuring
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setChosen([])}>
+              Clear
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Sheet open={creating} onClose={closeNew} title="New property" subtitle="Start with its name — the rest can come later" width={460}>
         {creating && <NewPropertyForm onCancel={closeNew} />}

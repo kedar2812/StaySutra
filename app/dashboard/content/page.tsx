@@ -3,6 +3,7 @@ import { db } from "@/lib/server/db";
 import { getContent } from "@/lib/content";
 import { getAt, IMAGE_SLOTS, SECTIONS } from "@/lib/cms/sections";
 import { mediaUrl } from "@/lib/media";
+import { websiteUrl } from "@/lib/site";
 import { ContentEditor } from "./ContentEditor";
 
 export const metadata = { title: "Site content" };
@@ -20,6 +21,7 @@ export default async function ContentPage() {
 
   return (
     <ContentEditor
+      website={websiteUrl()}
       sections={SECTIONS.map((s) => ({
         def: s,
         values: getAt(site, s.key) as Record<string, unknown>,

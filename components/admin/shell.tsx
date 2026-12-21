@@ -12,6 +12,7 @@ import { ToastProvider, useToast } from "./toast";
 import { TopbarProvider, useTopbar } from "./topbar";
 import { UploadIndicator, UploadProvider, UploadTray, useUploads } from "./uploads";
 import { useTheme, type ThemeChoice } from "./theme";
+import { guarded, UnsavedGuard } from "./unsaved";
 import { SIDEBAR_COOKIE } from "./theme-keys";
 import { createPortal } from "react-dom";
 import { BrandMark } from "./brand";
@@ -61,6 +62,7 @@ export function AdminShell({
   palette,
   perms,
   initialCollapsed,
+  website,
   children,
 }: {
   user: { name: string; email: string; role: string };
@@ -68,13 +70,15 @@ export function AdminShell({
   palette: PaletteItem[];
   perms: ShellPerms;
   initialCollapsed: boolean;
+  /** The public site’s home page. On the server it is on another address than the dashboard. */
+  website: string;
   children: React.ReactNode;
 }) {
   return (
     <TopbarProvider>
       <UploadProvider>
         <ToastProvider>
-          <Frame user={user} nav={nav} palette={palette} perms={perms} initialCollapsed={initialCollapsed}>
+          <Frame user={user} nav={nav} palette={palette} perms={perms} initialCollapsed={initialCollapsed} website={website}>
             {children}
           </Frame>
         </ToastProvider>
@@ -89,6 +93,7 @@ function Frame({
   palette,
   perms,
   initialCollapsed,
+  website,
   children,
 }: {
   user: { name: string; email: string; role: string };
@@ -96,6 +101,8 @@ function Frame({
   palette: PaletteItem[];
   perms: ShellPerms;
   initialCollapsed: boolean;
+  /** The public site’s home page. On the server it is on another address than the dashboard. */
+  website: string;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -145,7 +152,7 @@ function Frame({
 
   return (
     <div className="min-h-svh bg-pane text-callout lg:bg-desk" style={{ ["--sb" as string]: collapsed ? "76px" : "256px" }}>
-      <Sidebar nav={nav} user={user} collapsed={collapsed} onToggle={toggle} isActive={isActive} onSearch={() => setPaletteOpen(true)} />
+      <Sidebar website={website} nav={nav} user={user} collapsed={collapsed} onToggle={toggle} isActive={isActive} onSearch={() => setPaletteOpen(true)} />
 
       <div
         id="dash-pane"
@@ -175,7 +182,7 @@ function Frame({
                 {item.label}
               </Link>
             ))}
-          <a href="/" target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 rounded-[18px] bg-fill px-2 py-4 text-subhead font-medium text-fg-2 active:scale-95">
+          <a href={website} target="_blank" rel="noreferrer" className="flex flex-col items-center gap-2 rounded-[18px] bg-fill px-2 py-4 text-subhead font-medium text-fg-2 active:scale-95">
             <AdminIcon name="globe" size={23} className="text-fg-3" />
             Website
           </a>
@@ -193,6 +200,7 @@ function Frame({
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={palette} />
       <UploadTray />
       <ConnectionNotice />
+      <UnsavedGuard />
       <div id="dash-portal" />
     </div>
   );
@@ -201,6 +209,7 @@ function Frame({
 /* — Sidebar ———————————————————————————————————————————————————— */
 
 function Sidebar({
+  website,
   nav,
   user,
   collapsed,
@@ -208,6 +217,7 @@ function Sidebar({
   isActive,
   onSearch,
 }: {
+  website: string;
   nav: NavItem[];
   user: { name: string; email: string; role: string };
   collapsed: boolean;
@@ -318,7 +328,7 @@ function Sidebar({
 
       <div className="space-y-2 pt-2">
         <a
-          href="/"
+          href={website}
           target="_blank"
           rel="noreferrer"
           title={collapsed ? "View website" : undefined}
@@ -537,14 +547,14 @@ function QuickCreate({ perms }: { perms: ShellPerms }) {
             label: "Write a story",
             icon: "stories",
             onSelect: () =>
-              start(async () => {
+              guarded(() => start(async () => {
                 try {
                   await createStory();
                 } catch (e) {
                   // The action ends in redirect(); the router follows it. Anything else is a real failure.
                   if (!(e instanceof Error && /NEXT_REDIRECT/.test(e.message + String((e as { digest?: string }).digest)))) toast({ kind: "error", title: "Could not start a story" });
                 }
-              }),
+              })),
           } satisfies MenuItem,
         ]
       : []),
@@ -694,7 +704,7 @@ function CommandPalette({ open, onClose, items }: { open: boolean; onClose: () =
     if (!item) return;
     onClose();
     if (item.run) item.run();
-    else router.push(item.href);
+    else guarded(() => router.push(item.href));
   };
 
   if (!target) return null;

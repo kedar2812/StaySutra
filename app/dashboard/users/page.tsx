@@ -14,7 +14,7 @@ export default async function UsersPage() {
     <TeamBoard
       meId={me.id}
       users={users.map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role, isActive: u.isActive, lastLoginAt: u.lastLoginAt?.toISOString() ?? null, sessions: u._count.sessions }))}
-      activity={activity.map((a) => ({ id: a.id, summary: a.summary, entity: a.entity, at: a.createdAt.toISOString() }))}
+      activity={activity.map((a) => ({ id: a.id, summary: a.summary, entity: a.entity, by: a.user?.name ?? null, at: a.createdAt.toISOString() }))}
     />
   );
 }
