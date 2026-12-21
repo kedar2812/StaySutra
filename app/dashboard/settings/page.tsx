@@ -52,6 +52,8 @@ export default async function SettingsPage() {
               instagramHandle: s.instagramHandle,
               officeLocality: s.officeLocality,
               responseTime: s.responseTime,
+              emailEachEnquiry: s.emailEachEnquiry,
+              emailSummary: s.emailSummary,
               googleAnalyticsId: s.googleAnalyticsId,
               googleVerification: s.googleVerification,
               announcement: s.announcement,

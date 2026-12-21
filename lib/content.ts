@@ -300,6 +300,7 @@ async function loadFromDatabase(): Promise<ContentData> {
         category: true,
         destination: true,
         images: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], include: { media: true } },
+        ogImage: true,
         amenities: { orderBy: { sortOrder: "asc" }, include: { amenity: true } },
         facilities: { orderBy: { sortOrder: "asc" }, include: { facility: true } },
         experiences: { orderBy: { sortOrder: "asc" }, include: { experience: true } },
@@ -322,7 +323,7 @@ async function loadFromDatabase(): Promise<ContentData> {
   for (const s of sections) site = setPath(site, s.key, s.fields);
   const settingMap = new Map(settings.map((s) => [s.key, s.value]));
   for (const [key, value] of settingMap) {
-    if (key === "imageSlots" || key === "mailProblem") continue;
+    if (key === "imageSlots" || key === "mailProblem" || key === "summarySentOn") continue;
     site = setPath(site, `settings.${key}`, value);
   }
 
@@ -351,6 +352,8 @@ async function loadFromDatabase(): Promise<ContentData> {
     rideNote: d.rideNote ?? "",
     bestSeason: d.bestSeason ?? "",
     roadNote: d.roadNote ?? "",
+    latitude: d.latitude,
+    longitude: d.longitude,
     isFeatured: d.isFeatured,
     sortOrder: d.sortOrder,
     placeholder: false,
@@ -422,6 +425,7 @@ async function loadFromDatabase(): Promise<ContentData> {
         type: r.type ?? "",
       })),
       images,
+      share: p.ogImage ? toMediaRef(p.ogImage) : null,
       imageCount: images.length,
       placeholder: false,
       category: {

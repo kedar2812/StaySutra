@@ -150,6 +150,9 @@ const SETTING_NAMES: Record<string, string> = {
   googleAnalyticsId: "Google Analytics",
   googleVerification: "Google Search Console",
   mailProblem: "Last email problem",
+  emailEachEnquiry: "Email for each enquiry",
+  emailSummary: "Morning summary email",
+  summarySentOn: "Last morning summary",
   imageSlots: "Page photos",
 };
 

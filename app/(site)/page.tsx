@@ -13,12 +13,10 @@ import { pageMeta } from "@/lib/seo";
 import { getContent } from "@/lib/content";
 import { priceLine } from "@/lib/pricing";
 
-export const metadata: Metadata = pageMeta({
-  title: "Curated stays across Maharashtra and Goa",
-  description:
-    "Handpicked villas, farmhouses and homestays with secure bike parking and late check-in. Karjat, Lonavala, Alibaug, Pune, Mumbai and Goa.",
-  path: "/",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description } = (await getContent()).site.home.seo;
+  return pageMeta({ title, description, path: "/" });
+}
 
 /**
  * Eight sections, stays first.

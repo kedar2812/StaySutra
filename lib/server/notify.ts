@@ -1,3 +1,4 @@
+import defaults from "@/content/site.json";
 import { getContent } from "@/lib/content";
 import { adminUrl, waMeUrl } from "@/lib/site";
 import { waDigits } from "@/lib/phone";
@@ -62,6 +63,7 @@ export async function notifyTeam(n: Notice): Promise<void> {
     return;
   }
   const { site } = await getContent();
+  if (!site.settings.emailEachEnquiry) return;
   await send({
     to: env(process.env.ENQUIRY_NOTIFY_EMAIL, site.settings.email),
     replyTo: n.guest.email || undefined,
@@ -95,6 +97,47 @@ export async function thankOwner(o: { name: string; email: string; property: str
 }
 
 export const emailOn = () => Boolean(env(process.env.RESEND_API_KEY, ""));
+
+/**
+ * The morning summary: what is still waiting, once a day after nine, Indian
+ * time. Off unless switched on in Settings, and silent on a day with nothing open.
+ */
+export async function morningSummary(now = new Date()): Promise<boolean> {
+  if (!emailOn()) return false;
+  const ist = new Date(now.getTime() + 5.5 * 3_600_000).toISOString();
+  const today = ist.slice(0, 10);
+  const hour = Number(ist.slice(11, 13));
+  if (hour < 9 || hour >= 12) return false;
+  const rows = await db.siteSetting.findMany({ where: { key: { in: ["emailSummary", "summarySentOn", "email"] } } });
+  const setting = (key: string) => rows.find((r) => r.key === key)?.value;
+  if (setting("emailSummary") !== true || setting("summarySentOn") === today) return false;
+  // Marked first: a mail server that is down must not be asked again every few minutes.
+  await db.siteSetting.upsert({ where: { key: "summarySentOn" }, create: { key: "summarySentOn", value: today }, update: { value: today } });
+
+  const [open, requests, arrivals] = await Promise.all([
+    db.enquiry.findMany({ where: { deletedAt: null, status: { in: ["NEW", "CONTACTED"] } }, orderBy: { createdAt: "desc" }, include: { property: { select: { name: true } } } }),
+    db.ownerSubmission.count({ where: { status: "PENDING" } }),
+    db.calendarBlock.findMany({ where: { source: "ENQUIRY", startDate: new Date(`${today}T00:00:00Z`) }, include: { enquiry: { select: { name: true } }, property: { select: { name: true } } } }),
+  ]);
+  const fresh = open.filter((e) => e.status === "NEW");
+  if (!open.length && !requests && !arrivals.length) return false;
+  const lines = [
+    ...arrivals.map((a) => `Arriving today: ${a.enquiry?.name ?? "a guest"} at ${a.property.name}`),
+    ...(fresh.length ? [`${fresh.length} ${fresh.length === 1 ? "enquiry has" : "enquiries have"} had no reply yet:`, ...fresh.slice(0, 15).map((e) => `  ${e.name}, ${e.phone}${e.property ? `, ${e.property.name}` : ""}`)] : []),
+    ...(open.length > fresh.length ? [`${open.length - fresh.length} more in conversation.`] : []),
+    ...(requests ? [`${requests} ${requests === 1 ? "owner is" : "owners are"} waiting to hear about their property.`] : []),
+    "",
+    `Open the dashboard: ${adminUrl("/dashboard")}`,
+  ];
+  await send({
+    to: env(process.env.ENQUIRY_NOTIFY_EMAIL, String(setting("email") ?? defaults.settings.email)),
+    ref: `summary ${today}`,
+    subject: `StaySutra today: ${fresh.length} to answer${arrivals.length ? `, ${arrivals.length} arriving` : ""}`,
+    text: lines.join("\n"),
+    html: `<div style="font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;color:#14202e;max-width:560px;white-space:pre-line">${esc(lines.join("\n"))}</div>`,
+  });
+  return true;
+}
 
 /** Where the last failure is kept, so the dashboard can say so. Cleared by the next one that gets through. */
 export const MAIL_PROBLEM = "mailProblem";

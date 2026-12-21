@@ -19,3 +19,7 @@ next-env.d.ts
 # Client mock screenshots — directional only, not shipped. DPR §0 rule 7
 /reference
 /design-reference
+
+# Browser tests
+/test-results/
+/playwright-report/

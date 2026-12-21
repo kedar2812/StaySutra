@@ -52,7 +52,7 @@ Their ownership papers can only be opened by signed-in owners and managers.
 ## Publish a story
 
 **Stories → New story.** Write, press the picture button to add photos, and look
-at **Preview**. Choose a cover, then **Publish**, or **⋯ → Schedule** to have it
+at **Preview**. A YouTube link on a line of its own becomes the video. Choose a cover, then **Publish**, or **⋯ → Schedule** to have it
 go live by itself. **⋯ → Earlier versions** brings back what it said before.
 
 ## Add a destination
@@ -69,9 +69,11 @@ tap the first free night, then the last.
 
 ## Change words, photos and contact details
 
-- **Site content**: the words on each page, and the picture in each place.
+- **Site content**: the words on each page, the picture in each place, and which
+  stays lead the homepage (drag them into order).
 - **Settings → Business details**: WhatsApp number, phone, email, Instagram, the
-  announcement bar, the cancellation policy, and the two Google codes.
+  announcement bar, the cancellation policy, which emails you get, and the two
+  Google codes.
 - **Lists**: the amenities, rider facilities, things to do and kinds of stay that
   you choose from on a property.
 

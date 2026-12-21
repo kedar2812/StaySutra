@@ -24,6 +24,16 @@ export interface SectionDef {
 
 export const SECTIONS: SectionDef[] = [
   {
+    key: "home.seo",
+    page: "Homepage",
+    title: "In Google",
+    description: "What a search result shows for the homepage.",
+    fields: [
+      { kind: "text", path: "title", label: "Search title", max: 60, hint: "“StaySutra” is added after it." },
+      { kind: "text", path: "description", label: "Search description", max: 170, multiline: true },
+    ],
+  },
+  {
     key: "home.hero",
     page: "Homepage",
     title: "Hero",
@@ -127,8 +137,12 @@ export const SECTIONS: SectionDef[] = [
 ];
 
 /** Named image slots on the website, by page, for the "Page photos" tab. */
+/** More than this and the homepage row stops being a choice. */
+export const MAX_FEATURED = 8;
+
 export const IMAGE_SLOTS: { key: string; label: string; page: string; ratio: string }[] = [
   { key: "staysutra-hero", label: "Homepage hero", page: "Homepage", ratio: "16/9" },
+  { key: "share", label: "When the website is shared", page: "Homepage", ratio: "1200/630" },
   { key: "made-for-the-road", label: "Made for the road", page: "Homepage", ratio: "4/3" },
   { key: "list-your-property", label: "Owner section", page: "Homepage", ratio: "4/3" },
   { key: "stays-index", label: "All stays — header", page: "Stays", ratio: "21/9" },

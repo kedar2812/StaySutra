@@ -334,6 +334,35 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   },
 );
 
+/** Latitude, longitude, kilometres: anything with a decimal point, which has to survive being typed. */
+export function DecimalInput({ value, onChange, onPair, label, placeholder }: { value: number | null; onChange: (v: number | null) => void; onPair?: (a: number, b: number) => void; label?: string; placeholder?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const bad = text !== null && text.trim() !== "" && !Number.isFinite(Number(text));
+  return (
+    <Input
+      inputMode="decimal"
+      aria-label={label}
+      placeholder={placeholder}
+      invalid={bad}
+      value={text ?? value ?? ""}
+      onPaste={(e) => {
+        const pair = /^\s*\(?(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\)?\s*$/.exec(e.clipboardData.getData("text"));
+        if (!pair || !onPair) return;
+        e.preventDefault();
+        setText(null);
+        onPair(Number(pair[1]), Number(pair[2]));
+      }}
+      onChange={(e) => {
+        setText(e.target.value);
+        const v = e.target.value.trim();
+        if (v === "") onChange(null);
+        else if (Number.isFinite(Number(v))) onChange(Number(v));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 /**
  * A whole number that can be emptied and retyped. It only reports real values
  * within range, and puts the last good one back when left empty.

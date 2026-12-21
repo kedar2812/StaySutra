@@ -4,7 +4,7 @@ import { z } from "zod";
 import { authorize, logActivity } from "@/lib/server/auth";
 import { db } from "@/lib/server/db";
 import { publishSite, run, UserError } from "@/lib/server/action";
-import { SECTIONS, validateSection } from "@/lib/cms/sections";
+import { MAX_FEATURED, SECTIONS, validateSection } from "@/lib/cms/sections";
 
 export async function saveSection(key: string, values: Record<string, unknown>) {
   return run(async () => {
@@ -57,6 +57,8 @@ const settingsSchema = z.object({
     .trim()
     .transform((v) => /content=["']([^"']+)["']/.exec(v)?.[1] ?? v.replace(/^google-site-verification=/, ""))
     .pipe(z.string().regex(/^[\w-]{0,100}$/, "Paste the code Google shows, or its whole tag")),
+  emailEachEnquiry: z.boolean(),
+  emailSummary: z.boolean(),
   cancellation: z.string().trim().min(20, "A sentence or two").max(800),
 });
 
@@ -77,6 +79,8 @@ export async function saveSettings(input: z.input<typeof settingsSchema>) {
       ["responseTime", s.responseTime],
       ["googleAnalyticsId", s.googleAnalyticsId],
       ["googleVerification", s.googleVerification],
+      ["emailEachEnquiry", s.emailEachEnquiry],
+      ["emailSummary", s.emailSummary],
       ["announcement", s.announcement],
       ["policies", policies],
     ];
@@ -84,6 +88,22 @@ export async function saveSettings(input: z.input<typeof settingsSchema>) {
       entries.map(([key, value]) => db.siteSetting.upsert({ where: { key }, create: { key, value: value as never }, update: { value: value as never } })),
     );
     await logActivity(user, "content.settings", "SiteSetting", "settings", `${user.name} updated contact details and settings`);
+    publishSite();
+  });
+}
+
+/** The stays that lead the homepage, in this order. DPR §10.8 */
+export async function saveFeatured(ids: string[]) {
+  return run(async () => {
+    const user = await authorize("content.edit");
+    const list = [...new Set(z.array(z.string()).max(MAX_FEATURED, `Choose up to ${MAX_FEATURED}`).parse(ids))];
+    const live = await db.property.count({ where: { id: { in: list }, status: "PUBLISHED", deletedAt: null } });
+    if (live !== list.length) throw new UserError("One of these is no longer live. Refresh and choose again.");
+    await db.$transaction([
+      db.property.updateMany({ where: { featured: true, id: { notIn: list } }, data: { featured: false, featureOrder: null } }),
+      ...list.map((id, i) => db.property.update({ where: { id }, data: { featured: true, featureOrder: i + 1 } })),
+    ]);
+    await logActivity(user, "content.featured", "SiteSection", "home.featured", `${user.name} chose the featured stays`);
     publishSite();
   });
 }

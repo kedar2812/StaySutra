@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, EmptyState, FadeImage, Field, Input, NumberInput, PageHeader, PhotoBadge, SaveButton, Switch, Textarea } from "@/components/admin/ui";
+import { Button, Card, DecimalInput, EmptyState, FadeImage, Field, Input, NumberInput, PageHeader, PhotoBadge, SaveButton, Switch, Textarea } from "@/components/admin/ui";
 import { AdminIcon } from "@/components/admin/icons";
 import { Sheet } from "@/components/admin/sheet";
 import { useToast } from "@/components/admin/toast";
@@ -28,13 +28,15 @@ export interface Dest {
   isFeatured: boolean;
   metaTitle: string;
   metaDescription: string;
+  latitude: number | null;
+  longitude: number | null;
   sortOrder: number;
   tile: Photo;
   hero: Photo;
   stays: number;
 }
 
-const BLANK: Omit<Dest, "id" | "stays"> = { name: "", slug: "", state: "Maharashtra", shortIntro: "", description: "", bestSeason: "", rideNote: "", roadNote: "", metaTitle: "", metaDescription: "", isFeatured: false, sortOrder: 99, tile: null, hero: null };
+const BLANK: Omit<Dest, "id" | "stays"> = { name: "", slug: "", state: "Maharashtra", shortIntro: "", description: "", bestSeason: "", rideNote: "", roadNote: "", metaTitle: "", metaDescription: "", latitude: null, longitude: null, isFeatured: false, sortOrder: 99, tile: null, hero: null };
 
 /** Each destination is a page on the website — add a place and its page exists. */
 export function DestinationBoard({ destinations }: { destinations: Dest[] }) {
@@ -175,6 +177,14 @@ function DestForm({ dest, onDone }: { dest: Dest | null; onDone: () => void }) {
       <Field label="Riding note" count={d.rideNote.length} max={400}>
         <Textarea value={d.rideNote} onChange={(e) => set("rideNote", e.target.value)} className="min-h-[4.5rem]" />
       </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Latitude" hint="Tells Google where it is. In Google Maps, long-press the town, copy the two numbers and paste them here." error={errors.latitude}>
+          <DecimalInput value={d.latitude} onChange={(v) => set("latitude", v)} onPair={(latitude, longitude) => setD((cur) => ({ ...cur, latitude, longitude }))} />
+        </Field>
+        <Field label="Longitude" error={errors.longitude}>
+          <DecimalInput value={d.longitude} onChange={(v) => set("longitude", v)} onPair={(latitude, longitude) => setD((cur) => ({ ...cur, latitude, longitude }))} />
+        </Field>
+      </div>
       <Field label="Search title" hint="What Google shows. Empty = written for you." count={d.metaTitle.length} max={70} error={errors.metaTitle}>
         <Input value={d.metaTitle} onChange={(e) => set("metaTitle", e.target.value)} />
       </Field>

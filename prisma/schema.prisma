@@ -577,6 +577,8 @@ model Story {
   destinationIds String[]
   authorName     String
   readMinutes    Int      @default(1)
+  /// Set by hand; empty means it is counted from the words.
+  readMinutesSet Int?
 
   status      StoryStatus @default(DRAFT)
   publishedAt DateTime?

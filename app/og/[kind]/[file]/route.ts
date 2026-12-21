@@ -21,7 +21,7 @@ async function cardFor(kind: string, slug: string): Promise<OgCard | null> {
   const hero = c.slot("staysutra-hero")?.src ?? null;
   if (kind === "stays") {
     const p = c.getProperty(slug);
-    return p ? { photo: p.images[0]?.src ?? hero, title: p.name, line: [`${p.city}, ${p.state}`, `Sleeps ${p.maxGuests}`, plural(p.bedrooms, "bedroom")].join("  ·  ") } : null;
+    return p ? { photo: (p.share ?? p.images[0])?.src ?? hero, title: p.name, line: [`${p.city}, ${p.state}`, `Sleeps ${p.maxGuests}`, plural(p.bedrooms, "bedroom")].join("  ·  ") } : null;
   }
   if (kind === "destinations") {
     const d = c.destinations.find((x) => x.slug === slug);
@@ -31,5 +31,5 @@ async function cardFor(kind: string, slug: string): Promise<OgCard | null> {
     const s = c.stories.find((x) => x.slug === slug);
     return s ? { photo: s.cover?.src ?? hero, title: s.title, line: `A story from the road  ·  ${s.readMinutes} min read` } : null;
   }
-  return kind === "page" && slug === "home" ? { photo: hero, title: "Stays chosen one at a time", line: "Villas, farmhouses and homestays across Maharashtra and Goa" } : null;
+  return kind === "page" && slug === "home" ? { photo: c.slot("share")?.src ?? hero, title: "Stays chosen one at a time", line: "Villas, farmhouses and homestays across Maharashtra and Goa" } : null;
 }

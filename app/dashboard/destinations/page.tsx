@@ -24,6 +24,8 @@ export default async function DestinationsPage() {
         bestSeason: d.bestSeason ?? "",
         rideNote: d.rideNote ?? "",
         roadNote: d.roadNote ?? "",
+        latitude: d.latitude,
+        longitude: d.longitude,
         metaTitle: d.metaTitle ?? "",
         metaDescription: d.metaDescription ?? "",
         isFeatured: d.isFeatured,

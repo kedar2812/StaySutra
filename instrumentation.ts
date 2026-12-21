@@ -9,9 +9,10 @@
 export async function register() {
   // Written as a plain `if` so the edge build drops the import altogether.
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { startCalendarSync, resumeVideos, recoverForms } = await import("./instrumentation-node");
+    const { startCalendarSync, resumeVideos, recoverForms, startSummary } = await import("./instrumentation-node");
     startCalendarSync();
     resumeVideos();
     recoverForms();
+    startSummary();
   }
 }

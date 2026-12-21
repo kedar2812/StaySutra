@@ -23,6 +23,8 @@ export interface Destination {
   bestSeason: string;
   /** Road character — the thing a rider actually wants to know. */
   roadNote: string;
+  latitude?: number | null;
+  longitude?: number | null;
   isFeatured: boolean;
   sortOrder: number;
   /** Copy is developer-drafted until the client supplies theirs. §16 */
@@ -141,6 +143,8 @@ export interface PropertyView
   seo?: SeoOverride;
   /** The gallery in order; the first image is the cover. Empty → generated plates. */
   images: MediaRef[];
+  /** Shown when the link is shared, in place of the cover. */
+  share?: MediaRef | null;
   category: Category;
   destination: Destination;
   amenities: ManagedItem[];

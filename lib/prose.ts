@@ -10,6 +10,7 @@ export type Block =
   | { kind: "quote"; text: string }
   | { kind: "ul"; items: string[] }
   | { kind: "image"; src: string; alt: string; caption: string; width: number; height: number }
+  | { kind: "youtube"; id: string }
   | { kind: "rule" };
 
 const escapeMap: Record<string, string> = {
@@ -43,6 +44,9 @@ export function slugify(text: string): string {
     .replace(/\s+/g, "-");
 }
 
+/** A YouTube address on a line of its own. */
+const YOUTUBE = /^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})(?:[?&#]\S*)?$/;
+
 /** A library photo on a line of its own. Its size rides along after the #, so the page keeps its place while it loads. */
 const IMAGE = /^!\[([^\]]*)\]\((\/(?:library|media)\/[\w./-]+)#(\d{2,5})x(\d{2,5})(?:\s+"([^"]*)")?\)$/;
 
@@ -64,6 +68,12 @@ export function parseProse(source: string): Block[] {
 
     if (/^---+$/.test(firstLine)) {
       blocks.push({ kind: "rule" });
+      continue;
+    }
+
+    const youtube = YOUTUBE.exec(firstLine.trim());
+    if (youtube && lines.length === 1) {
+      blocks.push({ kind: "youtube", id: youtube[1]! });
       continue;
     }
 
@@ -109,14 +119,22 @@ export function parseProse(source: string): Block[] {
   return blocks;
 }
 
-/** Plain text for excerpts, search and the Phase 2 `bodyText` column. */
+/** Drops the marks and keeps the words. */
+const bare = (text: string) =>
+  text
+    .replace(/\[(.+?)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/(^|[\s(])\*(?!\s)(.+?)\*/g, "$1$2")
+    .replace(/`(.+?)`/g, "$1");
+
+/** Plain text for excerpts, search and structured data. */
 export function toPlainText(blocks: Block[]): string {
   return blocks
     .map((b) => {
-      if (b.kind === "ul") return b.items.join(" ");
-      if (b.kind === "rule") return "";
+      if (b.kind === "ul") return bare(b.items.join(" "));
+      if (b.kind === "rule" || b.kind === "youtube") return "";
       if (b.kind === "image") return b.caption;
-      return b.text;
+      return bare(b.text);
     })
     .filter(Boolean)
     .join("\n\n");

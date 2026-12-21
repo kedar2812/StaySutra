@@ -20,6 +20,8 @@ export type BusinessSettings = {
   instagramHandle: string;
   officeLocality: string;
   responseTime: string;
+  emailEachEnquiry: boolean;
+  emailSummary: boolean;
   googleAnalyticsId: string;
   googleVerification: string;
   announcement: { enabled: boolean; text: string; href: string };
@@ -108,6 +110,13 @@ export function BusinessForm({ initial, emailOn }: { initial: BusinessSettings; 
           <Field label="Reply promise" className="sm:col-span-2" count={s.responseTime.length} max={120}>
             <Input value={s.responseTime} onChange={(e) => set("responseTime", e.target.value)} />
           </Field>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Email" description={emailOn ? `Sent to ${initial.email}.` : "These start working once email is set up on the server."} />
+        <div className="space-y-5">
+          <Switch checked={s.emailEachEnquiry} onChange={(v) => set("emailEachEnquiry", v)} label="Each new message" description="An email the moment a guest or an owner writes in." />
+          <Switch checked={s.emailSummary} onChange={(v) => set("emailSummary", v)} label="Morning summary" description="Once a day after nine: who is waiting for a reply, and who arrives today." />
         </div>
       </Card>
       <Card>

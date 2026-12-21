@@ -236,6 +236,49 @@ function Sidebar({
     return out;
   }, [nav]);
 
+  const rows = (items: NavItem[]) => (
+    <ul className="space-y-0.5">
+      {items.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              title={collapsed ? item.label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "group relative flex h-9 items-center gap-3 rounded-[11px] px-2.5 text-callout font-medium transition-colors",
+                active ? "text-fg" : "text-fg-2 hover:bg-fill hover:text-fg",
+                collapsed && "justify-center px-0",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="nav-active"
+                  className="absolute inset-0 rounded-[11px] bg-panel shadow-tile dark:bg-fill-2"
+                  transition={{ type: "spring", bounce: 0, duration: 0.38 }}
+                />
+              )}
+              <AdminIcon name={item.icon} size={18} strokeWidth={active ? 1.9 : 1.6} className={cn("relative shrink-0 transition-colors", active ? "text-accent-text" : "text-fg-3 group-hover:text-fg-2")} />
+              {!collapsed && <span className="relative truncate">{item.label}</span>}
+              {!!item.badge && (
+                <span
+                  className={cn(
+                    "relative ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption font-bold tabular-nums",
+                    item.alert ? "bg-neg text-white" : "bg-note text-white",
+                    collapsed && "absolute right-2 top-1 ml-0 h-4 min-w-4 px-1 text-[0.625rem]",
+                  )}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[var(--sb)] flex-col overflow-hidden px-3 pb-3 pt-4 transition-[width] duration-[420ms] ease-[var(--ease-spring)] lg:flex" aria-label="Dashboard">
       <div className={cn("flex h-10 items-center gap-2.5 pl-1.5", collapsed && "justify-center pl-0")}>
@@ -276,57 +319,20 @@ function Sidebar({
 
       <nav className="d-scroll d-scroll-slim -mr-2.5 mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-0.5">
         <LayoutGroup id="sidebar">
-          {groups.map((g) => (
+          {groups.filter((g) => g.name !== "Admin").map((g) => (
             <div key={g.name || "top"} className="mb-3">
               {g.name && (
                 <p className={cn("mb-1 h-6 truncate px-2.5 pt-1.5 text-footnote font-semibold text-fg-3 transition-opacity", collapsed && "opacity-0")}>{g.name}</p>
               )}
-              <ul className="space-y-0.5">
-                {g.items.map((item) => {
-                  const active = isActive(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        title={collapsed ? item.label : undefined}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "group relative flex h-9 items-center gap-3 rounded-[11px] px-2.5 text-callout font-medium transition-colors",
-                          active ? "text-fg" : "text-fg-2 hover:bg-fill hover:text-fg",
-                          collapsed && "justify-center px-0",
-                        )}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="nav-active"
-                            className="absolute inset-0 rounded-[11px] bg-panel shadow-tile dark:bg-fill-2"
-                            transition={{ type: "spring", bounce: 0, duration: 0.38 }}
-                          />
-                        )}
-                        <AdminIcon name={item.icon} size={18} strokeWidth={active ? 1.9 : 1.6} className={cn("relative shrink-0 transition-colors", active ? "text-accent-text" : "text-fg-3 group-hover:text-fg-2")} />
-                        {!collapsed && <span className="relative truncate">{item.label}</span>}
-                        {!!item.badge && (
-                          <span
-                            className={cn(
-                              "relative ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-caption font-bold tabular-nums",
-                              item.alert ? "bg-neg text-white" : "bg-note text-white",
-                              collapsed && "absolute right-2 top-1 ml-0 h-4 min-w-4 px-1 text-[0.625rem]",
-                            )}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+              {rows(g.items)}
             </div>
           ))}
         </LayoutGroup>
       </nav>
 
-      <div className="space-y-2 pt-2">
+      {/* Always in sight, however short the screen: these are what people go looking for. */}
+      <div className="space-y-2 border-t border-line pt-2">
+        <LayoutGroup id="sidebar">{rows(groups.find((g) => g.name === "Admin")?.items ?? [])}</LayoutGroup>
         <a
           href={website}
           target="_blank"

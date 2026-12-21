@@ -44,3 +44,9 @@ test("phone numbers are taken the way people type them", () => {
   assert.equal(waDigits("+447700900123"), "447700900123");
   assert.equal(enquirySchema.parse({ name: "Asha", phone: " 98765 43210 ", source: "GENERAL" }).phone, "9876543210");
 });
+
+test("a YouTube link on its own line is a video, and marks never reach plain text", () => {
+  for (const u of ["https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ?t=10", "https://www.youtube.com/watch?t=1&v=dQw4w9WgXcQ&x=2", "https://m.youtube.com/shorts/dQw4w9WgXcQ"]) assert.deepEqual(parseProse(u), [{ kind: "youtube", id: "dQw4w9WgXcQ" }], u);
+  for (const u of ["https://evil.test/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.test/watch?v=dQw4w9WgXcQ", "See https://youtu.be/dQw4w9WgXcQ"]) assert.equal(parseProse(u)[0]!.kind, "p", u);
+  assert.equal(toPlainText(parseProse("A **big** pool, *warm*, see [the map](https://x.in).")), "A big pool, warm, see the map.");
+});

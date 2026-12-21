@@ -247,6 +247,18 @@ docker compose up -d app
 curl -f https://<domain>/api/health
 ```
 
+### Checking a change
+
+`npm test` runs the unit tests. `npm run test:e2e` walks the five journeys that
+matter in a real Chrome: a guest enquires, a guest filters the stays, an owner
+sends a property, a wrong password is refused, and the owner approves, finishes
+and publishes. They write test data, so they refuse to run against anything but
+localhost. Start a local copy first, then:
+
+```bash
+E2E_URL=http://localhost:3000 E2E_EMAIL=... E2E_PASSWORD=... npm run test:e2e
+```
+
 ### Adding a migration
 
 ```bash
@@ -371,6 +383,9 @@ deploy that touched environment variables.
 ## 9. Common tasks
 
 ### Forms, and what happens when something is down
+
+Two emails can be switched on or off in Dashboard → Settings → Business details:
+one for each new message, and a summary once a day after nine in the morning.
 
 An enquiry is saved to the database under a reference such as `SS-1226-0143`. If
 that number is taken another is drawn (`lib/server/ref.ts`). If the database
@@ -538,10 +553,8 @@ The dashboard differs from the document in these ways:
 - **Stories are written in plain text with a small toolbar**, not Tiptap. The
   preview is drawn by the same component as the website, and nothing pasted from
   Word can break the page.
-- **Featured stays** are chosen and numbered on each property, or several at once
-  from the property list, rather than in a separate picker.
+- **Property descriptions** use the same small toolbar as stories.
 - **Lists are reordered with arrows**, which also work on a phone and a keyboard.
-- **There is no daily digest email.** New enquiries are emailed one by one.
 - **Reviews, videos, the Studio, calendar sync and visitor analytics** are extra
   to the proposal.
 - **No two-step sign-in**, at the client's request.

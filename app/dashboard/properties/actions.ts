@@ -23,7 +23,6 @@ const propertySchema = z.object({
   categoryId: z.string().min(1, "Pick a type"),
   destinationId: z.string().min(1, "Pick a destination"),
   featured: z.boolean(),
-  featureOrder: z.number().int().min(1).max(99).nullable(),
   addressLine: optText(200),
   locality: optText(80),
   city: text(80).min(2, "Which town or city?"),
@@ -68,6 +67,7 @@ const propertySchema = z.object({
   images: z.array(z.object({ mediaId: z.string(), alt: text(200) })).max(60),
   metaTitle: optText(70),
   metaDescription: optText(170),
+  ogImageId: z.string().nullable(),
 });
 
 export type PropertyInput = z.input<typeof propertySchema>;
@@ -76,7 +76,8 @@ export async function saveProperty(input: PropertyInput) {
   return run(async () => {
     const user = await authorize("property.edit");
     const p = propertySchema.parse(input);
-    const before = await db.property.findUniqueOrThrow({ where: { id: p.id }, select: { slug: true, status: true, name: true } });
+    const before = await db.property.findUniqueOrThrow({ where: { id: p.id }, select: { slug: true, status: true, name: true, featured: true } });
+    const lastFeatured = p.featured && !before.featured ? ((await db.property.aggregate({ _max: { featureOrder: true } }))._max.featureOrder ?? 0) : null;
 
     await db.$transaction(async (tx) => {
       // A live URL must never silently break: a slug change leaves a 301 behind.
@@ -94,7 +95,8 @@ export async function saveProperty(input: PropertyInput) {
           categoryId: p.categoryId,
           destinationId: p.destinationId,
           featured: p.featured,
-          featureOrder: p.featured ? (p.featureOrder ?? 1) : null,
+          // A newly featured stay joins the end; the order is set in Site content.
+          featureOrder: !p.featured ? null : lastFeatured === null ? undefined : lastFeatured + 1,
           addressLine: p.addressLine,
           locality: p.locality,
           city: p.city,
@@ -124,6 +126,7 @@ export async function saveProperty(input: PropertyInput) {
           cancellationPolicy: p.cancellationPolicy,
           metaTitle: p.metaTitle,
           metaDescription: p.metaDescription,
+          ogImageId: p.ogImageId,
         },
       });
 
@@ -193,6 +196,7 @@ export async function bulkProperties(ids: string[], change: "publish" | "unpubli
     const rows = await db.property.findMany({ where: { id: { in: z.array(z.string()).min(1).max(200).parse(ids) }, deletedAt: null }, select: { id: true, name: true } });
     const skipped: string[] = [];
     let done = 0;
+    let order = change === "feature" ? ((await db.property.aggregate({ _max: { featureOrder: true } }))._max.featureOrder ?? 0) : 0;
     for (const p of rows) {
       if (change === "publish" && (await publishProblems(p.id)).length) {
         skipped.push(p.name);
@@ -200,7 +204,7 @@ export async function bulkProperties(ids: string[], change: "publish" | "unpubli
       }
       await db.property.update({
         where: { id: p.id },
-        data: change === "publish" ? { status: "PUBLISHED" } : change === "unpublish" ? { status: "UNPUBLISHED" } : { featured: change === "feature", featureOrder: change === "feature" ? 1 : null },
+        data: change === "publish" ? { status: "PUBLISHED" } : change === "unpublish" ? { status: "UNPUBLISHED" } : { featured: change === "feature", featureOrder: change === "feature" ? ++order : null },
       });
       done++;
     }

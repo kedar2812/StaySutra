@@ -10,10 +10,15 @@ export const metadata = { title: "Site content" };
 
 export default async function ContentPage() {
   await requireUser("content.edit");
-  const [{ site }, edited, slotRow] = await Promise.all([
+  const [{ site }, edited, slotRow, stays] = await Promise.all([
     getContent(),
     db.siteSection.findMany({ select: { key: true, updatedAt: true } }),
     db.siteSetting.findUnique({ where: { key: "imageSlots" } }),
+    db.property.findMany({
+      where: { status: "PUBLISHED", deletedAt: null },
+      orderBy: [{ featureOrder: { sort: "asc", nulls: "last" } }, { name: "asc" }],
+      select: { id: true, name: true, featured: true, destination: { select: { name: true } }, images: { take: 1, orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], select: { media: { select: { storageKey: true } } } } },
+    }),
   ]);
   const slotIds = (slotRow?.value as Record<string, string>) ?? {};
   const media = await db.media.findMany({ where: { id: { in: Object.values(slotIds) } } });
@@ -22,6 +27,7 @@ export default async function ContentPage() {
   return (
     <ContentEditor
       website={websiteUrl()}
+      stays={stays.map((p) => ({ id: p.id, name: p.name, place: p.destination.name, featured: p.featured, cover: p.images[0] ? mediaUrl(p.images[0].media.storageKey) : null }))}
       sections={SECTIONS.map((s) => ({
         def: s,
         values: getAt(site, s.key) as Record<string, unknown>,

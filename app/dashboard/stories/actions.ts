@@ -18,6 +18,7 @@ const schema = z.object({
   destinationSlugs: z.array(z.string()),
   authorName: z.string().trim().min(2, "Who wrote it?").max(60),
   coverMediaId: z.string().nullable(),
+  readMinutesSet: z.number().int().min(1, "At least a minute").max(120).nullable(),
   metaTitle: z.string().trim().max(70),
   metaDescription: z.string().trim().max(170),
 });
@@ -27,6 +28,7 @@ export async function saveStory(input: z.input<typeof schema>) {
     const user = await authorize("story.edit");
     const s = schema.parse(input);
     const words = toPlainText(parseProse(s.body)).split(/\s+/).filter(Boolean).length;
+    const readMinutes = s.readMinutesSet ?? Math.max(1, Math.round(words / 220));
     const holder = await db.story.findUnique({ where: { slug: s.slug }, select: { id: true } });
     if (holder && holder.id !== s.id) throw new UserError("Another story already uses this web address, or did before it was deleted. Change it a little.");
     const before = await db.story.findUniqueOrThrow({ where: { id: s.id } });
@@ -44,14 +46,15 @@ export async function saveStory(input: z.input<typeof schema>) {
         destinationIds: s.destinationSlugs,
         authorName: s.authorName,
         coverMediaId: s.coverMediaId,
-        readMinutes: Math.max(1, Math.round(words / 220)),
+        readMinutes,
+        readMinutesSet: s.readMinutesSet,
         metaTitle: s.metaTitle || null,
         metaDescription: s.metaDescription || null,
       },
     });
     await logActivity(user, "story.update", "Story", s.id, `${user.name} edited “${s.title}”`);
     publishSite();
-    return { savedAt: new Date().toISOString(), readMinutes: Math.max(1, Math.round(words / 220)) };
+    return { savedAt: new Date().toISOString(), readMinutes };
   });
 }
 

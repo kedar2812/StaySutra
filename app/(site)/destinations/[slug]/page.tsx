@@ -9,6 +9,7 @@ import { EnquiryForm } from "@/components/site/EnquiryForm";
 import { EmptyState } from "@/components/site/EmptyState";
 import { AskTile } from "@/components/site/AskTile";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
+import { RichText } from "@/components/site/RichText";
 import { JsonLd } from "@/components/site/JsonLd";
 import { Frame } from "@/components/primitives/Frame";
 import { Icon } from "@/components/primitives/Icon";
@@ -82,11 +83,7 @@ export default async function DestinationPage({
       {/* Long description + the rider brief, side by side. */}
       <section className="shell pb-20 pt-14 lg:pb-28 lg:pt-20">
         <Reveal className="grid gap-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-20">
-          <div className="max-w-[68ch] space-y-5 text-[1.0625rem] leading-relaxed text-text-mid">
-            {d.description.split("\n\n").map((para) => (
-              <p key={para.slice(0, 24)}>{para}</p>
-            ))}
-          </div>
+          <RichText text={d.description} className="max-w-[68ch] space-y-5 text-[1.0625rem] leading-relaxed text-text-mid" />
 
           <aside aria-labelledby="ride-brief">
             <Rule className="mb-5 max-w-24" />

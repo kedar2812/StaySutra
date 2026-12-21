@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Icon } from "@/components/primitives/Icon";
+import { YouTube } from "@/components/site/YouTube";
 import { inline, type Block } from "@/lib/prose";
 
 /**
@@ -66,6 +67,9 @@ export function Prose({ blocks }: { blocks: Block[] }) {
                 ))}
               </ul>
             );
+
+          case "youtube":
+            return <YouTube key={i} id={block.id} />;
 
           case "image":
             return (

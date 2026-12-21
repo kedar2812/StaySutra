@@ -16,6 +16,8 @@ const schema = z.object({
   bestSeason: z.string().trim().max(120),
   rideNote: z.string().trim().max(400),
   roadNote: z.string().trim().max(400),
+  latitude: z.number().min(-90, "Between -90 and 90").max(90, "Between -90 and 90").nullable(),
+  longitude: z.number().min(-180, "Between -180 and 180").max(180, "Between -180 and 180").nullable(),
   tileMediaId: z.string().nullable(),
   heroMediaId: z.string().nullable(),
   isFeatured: z.boolean(),

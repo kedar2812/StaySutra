@@ -28,7 +28,9 @@
       "cancellation": "Nothing is charged on this site — there is no online payment here. When we confirm your dates with the host we send the property's cancellation terms in writing, with the quote, before any money changes hands. We do not take a booking without them.",
       "cancellationNote": "Individual properties may set their own terms. Where they do, they are shown on the listing and always confirmed before you pay.",
       "_placeholder": "Site-wide default. Replace with the client's signed commercial policy before launch, and set cancellationPolicy per property where a host's terms differ. Tracked in docs/CONTENT-GAPS.md."
-    }
+    },
+    "emailEachEnquiry": true,
+    "emailSummary": false
   },
   "home": {
     "hero": {
@@ -220,6 +222,10 @@
         "label": "Plan your ride",
         "href": "/contact"
       }
+    },
+    "seo": {
+      "title": "Curated stays across Maharashtra and Goa",
+      "description": "Handpicked villas, farmhouses and homestays with secure bike parking and late check-in. Karjat, Lonavala, Alibaug, Pune, Mumbai and Goa."
     }
   },
   "riderFriendly": {

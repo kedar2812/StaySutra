@@ -1,3 +1,4 @@
+import { parseProse, toPlainText } from "@/lib/prose";
 import type { Metadata } from "next";
 import { canonical, brand, SITE_URL } from "./site";
 import type { SiteCopy } from "./content";
@@ -75,7 +76,7 @@ export function stayMeta(p: PropertyView): Metadata {
     title: p.seo?.title || `${p.name} in ${p.destination.name}, sleeps ${p.maxGuests}`,
     description: p.seo?.description || fit([lead, ...facts].join(" ")),
     path: `/stays/${p.slug}`,
-    image: { url: `/og/stays/${p.slug}.jpg?v=${version(p.name, p.images[0]?.src, p.maxGuests, p.bedrooms, p.city)}`, alt: p.images[0]?.alt || p.name },
+    image: { url: `/og/stays/${p.slug}.jpg?v=${version(p.name, (p.share ?? p.images[0])?.src, p.maxGuests, p.bedrooms, p.city)}`, alt: p.images[0]?.alt || p.name },
   });
 }
 
@@ -148,7 +149,7 @@ export function lodgingSchema(p: PropertyView, telephone: string): Json {
     "@context": "https://schema.org",
     "@type": "LodgingBusiness",
     name: p.name,
-    description: p.description.split("\n\n")[0] || p.tagline,
+    description: toPlainText(parseProse(p.description)).split("\n\n")[0] || p.tagline,
     url: canonical(`/stays/${p.slug}`),
     image: p.images.slice(0, 8).map((i) => canonical(i.src)),
     telephone,
@@ -209,6 +210,7 @@ export function destinationSchema(d: Destination): Json {
     name: d.name,
     description: d.shortIntro,
     url: canonical(`/destinations/${d.slug}`),
+    ...(d.latitude != null && d.longitude != null && { geo: { "@type": "GeoCoordinates", latitude: d.latitude, longitude: d.longitude } }),
     ...((d.hero ?? d.tile) && { image: canonical((d.hero ?? d.tile)!.src) }),
     address: {
       "@type": "PostalAddress",

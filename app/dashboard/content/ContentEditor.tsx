@@ -12,6 +12,7 @@ import { getAt, setAt, type FieldDef, type SectionDef } from "@/lib/cms/sections
 import { cn } from "@/lib/utils";
 import { safe } from "@/lib/connection";
 import * as server from "./actions";
+import { FeaturedPicker, type FeaturedStay } from "./FeaturedPicker";
 
 const resetSection = safe(server.resetSection);
 const saveSection = safe(server.saveSection);
@@ -28,12 +29,14 @@ export function ContentEditor({
   sections,
   slots,
   website,
+  stays,
 }: {
   website: string;
+  stays: FeaturedStay[];
   sections: { def: SectionDef; values: Record<string, unknown>; editedAt: string | null }[];
   slots: Slot[];
 }) {
-  const [tab, setTab] = useState<"words" | "photos">("words");
+  const [tab, setTab] = useState<"words" | "photos" | "featured">("words");
   const pages = [...new Set(sections.map((s) => s.def.page))];
   return (
     <>
@@ -53,11 +56,13 @@ export function ContentEditor({
         options={[
           { value: "words", label: "Words", icon: "edit" },
           { value: "photos", label: "Page photos", icon: "image" },
+          { value: "featured", label: "Featured stays", icon: "star" },
         ]}
         className="mb-6"
       />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.08 } }} transition={{ type: "spring", bounce: 0, duration: 0.3 }} className="max-w-[52rem]">
+          {tab === "featured" && <FeaturedPicker stays={stays} />}
           {tab === "words" && (
             <div className="space-y-7">
               {pages.map((page) => (

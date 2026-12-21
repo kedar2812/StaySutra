@@ -10,6 +10,7 @@ import { PropertyCard } from "@/components/site/PropertyCard";
 import { SaveControl } from "@/components/site/SaveControl";
 import { Breadcrumbs } from "@/components/site/PageHero";
 import { WhatsAppFloat } from "@/components/site/WhatsAppFloat";
+import { RichText } from "@/components/site/RichText";
 import { JsonLd } from "@/components/site/JsonLd";
 import { PropertyMap } from "@/components/site/PropertyMap";
 import { TrackView } from "@/components/site/TrackView";
@@ -242,11 +243,7 @@ export default async function PropertyPage({
           )}
 
           <Block title="About this stay">
-            <div className="max-w-[68ch] space-y-4 text-[1.0625rem] leading-relaxed text-text-mid">
-              {p.description.split("\n\n").map((para) => (
-                <p key={para.slice(0, 24)}>{para}</p>
-              ))}
-            </div>
+            <RichText text={p.description} className="max-w-[68ch] space-y-4 text-[1.0625rem] leading-relaxed text-text-mid" />
           </Block>
 
           {p.sleeping.length > 0 && (

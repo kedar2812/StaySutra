@@ -31,6 +31,7 @@ export default async function EditStoryPage({ params }: { params: Promise<{ id: 
         destinationSlugs: s.destinationIds,
         authorName: s.authorName,
         cover: s.coverMedia ? { id: s.coverMedia.id, src: mediaUrl(s.coverMedia.storageKey), alt: s.coverMedia.alt } : null,
+        readMinutesSet: s.readMinutesSet,
         metaTitle: s.metaTitle ?? "",
         metaDescription: s.metaDescription ?? "",
       }}

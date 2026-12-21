@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Badge, Button, Card, FadeImage, Field, Input, Menu, IconButton, ModKey, SaveButton, Segmented, Select, Textarea, useLargeTitle } from "@/components/admin/ui";
-import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
+import { AdminIcon } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
 import { MediaPicker, type Picked } from "@/components/admin/media-picker";
 import { Sheet } from "@/components/admin/sheet";
+import { ProseTools } from "@/components/admin/prose-tools";
 import { useUnsaved } from "@/components/admin/unsaved";
 import { Prose } from "@/components/site/Prose";
 import { parseProse } from "@/lib/prose";
@@ -30,6 +31,7 @@ interface Draft {
   destinationSlugs: string[];
   authorName: string;
   cover: Picked | null;
+  readMinutesSet: number | null;
   metaTitle: string;
   metaDescription: string;
 }
@@ -44,16 +46,6 @@ interface Version {
 }
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(iso));
-
-const TOOLS: { k: "h2" | "h3" | "bold" | "italic" | "list" | "quote" | "link"; label: string; title: string; icon?: AdminIconName }[] = [
-  { k: "h2", label: "H2", title: "Heading" },
-  { k: "h3", label: "H3", title: "Subheading" },
-  { k: "bold", label: "B", title: "Bold" },
-  { k: "italic", label: "I", title: "Italic" },
-  { k: "list", label: "", title: "List", icon: "lists" },
-  { k: "quote", label: "“", title: "Quote" },
-  { k: "link", label: "", title: "Link", icon: "link" },
-];
 
 /**
  * The story editor: plain writing with a small toolbar for the few marks the
@@ -132,34 +124,6 @@ export function StoryEditor({ initial, status: initialStatus, publishedAt: initi
     const mark = `![${m.alt.replace(/[[\]]/g, "")}](${m.src}#${m.width ?? 1600}x${m.height ?? 1067} "")`;
     set("body", `${before}${before ? "\n\n" : ""}${mark}\n\n${d.body.slice(at).replace(/^\s+/, "")}`);
     toast({ title: "Photo added", body: "Write a caption between the two quotation marks, or leave it empty." });
-  };
-
-  /** Wraps the selection, or prefixes the current line, like any writing app. */
-  const format = (kind: (typeof TOOLS)[number]["k"]) => {
-    const el = area.current;
-    if (!el) return;
-    const { selectionStart: a, selectionEnd: b, value } = el;
-    const sel = value.slice(a, b);
-    let next = value;
-    let caret = b;
-    if (kind === "bold" || kind === "italic") {
-      const m = kind === "bold" ? "**" : "*";
-      next = value.slice(0, a) + m + (sel || "text") + m + value.slice(b);
-      caret = b + m.length * 2 + (sel ? 0 : 4);
-    } else if (kind === "link") {
-      next = value.slice(0, a) + `[${sel || "link text"}](https://)` + value.slice(b);
-      caret = a + (sel || "link text").length + 3;
-    } else {
-      const lineStart = value.lastIndexOf("\n", a - 1) + 1;
-      const prefix = { h2: "## ", h3: "### ", list: "- ", quote: "> " }[kind];
-      next = value.slice(0, lineStart) + prefix + value.slice(lineStart);
-      caret = b + prefix.length;
-    }
-    set("body", next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(caret, caret);
-    });
   };
 
   const setPublish = async (publish: boolean, at?: string) => {
@@ -265,19 +229,7 @@ export function StoryEditor({ initial, status: initialStatus, publishedAt: initi
           <Card padded={false} className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-2.5 py-2">
               <div className="flex items-center gap-0.5">
-                {TOOLS.map((t) => (
-                  <button
-                    key={t.k}
-                    type="button"
-                    disabled={view === "preview"}
-                    onClick={() => format(t.k)}
-                    title={t.title}
-                    aria-label={t.title}
-                    className={cn("grid h-8 min-w-8 place-items-center rounded-[9px] px-2 text-subhead text-fg-2 transition-colors hover:bg-fill hover:text-fg active:scale-90 disabled:opacity-30", t.k === "bold" && "font-bold", t.k === "italic" && "font-serif italic")}
-                  >
-                    {t.icon ? <AdminIcon name={t.icon} size={16} /> : t.label}
-                  </button>
-                ))}
+                <ProseTools area={area} value={d.body} onChange={(v) => set("body", v)} disabled={view === "preview"} />
                 <button type="button" disabled={view === "preview"} onClick={() => setPicker("text")} title="Photo" aria-label="Photo" className="grid h-8 min-w-8 place-items-center rounded-[9px] px-2 text-fg-2 transition-colors hover:bg-fill hover:text-fg active:scale-90 disabled:opacity-30">
                   <AdminIcon name="imagePlus" size={16} />
                 </button>
@@ -294,7 +246,7 @@ export function StoryEditor({ initial, status: initialStatus, publishedAt: initi
                     ref={area}
                     value={d.body}
                     onChange={(e) => set("body", e.target.value)}
-                    placeholder={"Start writing.\n\n## A heading\n\nParagraphs are separated by a blank line."}
+                    placeholder={"Start writing.\n\n## A heading\n\nParagraphs are separated by a blank line.\n\nPaste a YouTube link on a line of its own to show the video."}
                     aria-label="Story"
                     className="block min-h-[62vh] w-full resize-y bg-transparent px-5 py-5 text-[1.0625rem] leading-[1.75] text-fg outline-none placeholder:text-fg-4 sm:px-8"
                   />
@@ -359,6 +311,9 @@ export function StoryEditor({ initial, status: initialStatus, publishedAt: initi
                   })}
                 </div>
               </div>
+              <Field label="Reading time" hint={`In minutes. Empty = counted for you, ${Math.max(1, Math.round(words / 220))} now.`} error={errors.readMinutesSet}>
+                <Input type="number" inputMode="numeric" min={1} max={120} value={d.readMinutesSet ?? ""} onChange={(e) => set("readMinutesSet", e.target.value.trim() ? Math.round(Number(e.target.value)) : null)} />
+              </Field>
               <Field label="Web address" hint={`/stories/${d.slug}${live && d.slug !== initial.slug ? ". The old address will redirect here." : ""}`} error={errors.slug}>
                 <Input value={d.slug} onChange={(e) => set("slug", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} />
               </Field>

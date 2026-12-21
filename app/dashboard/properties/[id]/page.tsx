@@ -17,6 +17,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         facilities: { orderBy: { sortOrder: "asc" } },
         experiences: { orderBy: { sortOrder: "asc" } },
         images: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], include: { media: true } },
+        ogImage: true,
         nearbyPlaces: { orderBy: { sortOrder: "asc" } },
         nearbyRoutes: { orderBy: { sortOrder: "asc" } },
         submissions: { take: 1, select: { id: true, refCode: true, ownerName: true } },
@@ -54,7 +55,6 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         categoryId: p.categoryId,
         destinationId: p.destinationId,
         featured: p.featured,
-        featureOrder: p.featureOrder,
         addressLine: p.addressLine ?? "",
         locality: p.locality ?? "",
         city: p.city,
@@ -88,6 +88,7 @@ export default async function EditPropertyPage({ params }: { params: Promise<{ i
         facilityIds: p.facilities.map((a) => a.facilityId),
         experienceIds: p.experiences.map((a) => a.experienceId),
         images: p.images.map((i) => ({ mediaId: i.mediaId, alt: i.alt, src: mediaUrl(i.media.storageKey) })),
+        share: p.ogImage ? { id: p.ogImage.id, src: mediaUrl(p.ogImage.storageKey) } : null,
         metaTitle: p.metaTitle ?? "",
         metaDescription: p.metaDescription ?? "",
       }}

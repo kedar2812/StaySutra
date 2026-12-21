@@ -19,10 +19,11 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Badge, Button, Card, CardHeader, Field, IconButton, Input, Menu, NumberInput, SaveButton, Segmented, Select, Spinner, Switch, Textarea, useLargeTitle, ModKey } from "@/components/admin/ui";
+import { Badge, Button, Card, CardHeader, DecimalInput, Field, IconButton, Input, Menu, SaveButton, Segmented, Select, Spinner, Switch, Textarea, useLargeTitle, ModKey } from "@/components/admin/ui";
 import { AdminIcon, type AdminIconName } from "@/components/admin/icons";
 import { useToast } from "@/components/admin/toast";
 import { ConfirmDialog } from "@/components/admin/sheet";
+import { ProseTools } from "@/components/admin/prose-tools";
 import { guarded, useUnsaved } from "@/components/admin/unsaved";
 import { DropZone, MediaPicker, UploadTiles, useUploader } from "@/components/admin/media-picker";
 import { nightRates, priceExtras } from "@/lib/pricing";
@@ -37,7 +38,7 @@ const saveProperty = safe(server.saveProperty);
 const setPropertyStatus = safe(server.setPropertyStatus);
 
 type Img = { mediaId: string; alt: string; src: string };
-type Draft = Omit<PropertyInput, "images"> & { images: Img[] };
+type Draft = Omit<PropertyInput, "images" | "ogImageId"> & { images: Img[]; share: { id: string; src: string } | null };
 type Opt = { id: string; name: string };
 
 const TABS: { value: Tab; label: string; icon: AdminIconName }[] = [
@@ -114,6 +115,8 @@ export function PropertyEditor({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [archiving, setArchiving] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const about = useRef<HTMLTextAreaElement>(null);
+  const [sharing, setSharing] = useState(false);
   useLargeTitle(titleRef, draft.name || "Untitled");
 
   const dirty = JSON.stringify(draft) !== saved;
@@ -124,15 +127,16 @@ export function PropertyEditor({
 
   const save = useCallback(async (quiet = false) => {
     setSaving(true);
-    const res = await saveProperty({ ...draft, images: draft.images.map(({ mediaId, alt }) => ({ mediaId, alt })) });
+    const { share, ...fields } = draft;
+    const res = await saveProperty({ ...fields, ogImageId: share?.id ?? null, images: draft.images.map(({ mediaId, alt }) => ({ mediaId, alt })) });
     setSaving(false);
     if (!res.ok && quiet) return false;
     if (!res.ok) {
-      const fields = res.fields ?? {};
-      setErrors(fields);
-      const first = Object.keys(fields)[0];
+      const wrong = res.fields ?? {};
+      setErrors(wrong);
+      const first = Object.keys(wrong)[0];
       if (first) setTab(FIELD_TAB[first.split(".")[0]!] ?? tab);
-      toast({ kind: "error", title: res.error, body: first ? fields[first] : undefined });
+      toast({ kind: "error", title: res.error, body: first ? wrong[first] : undefined });
       return false;
     }
     setErrors({});
@@ -362,23 +366,17 @@ export function PropertyEditor({
                 </Card>
                 <Card>
                   <Field label="About this stay" required hint="Leave a blank line between paragraphs." error={err("description")} count={draft.description.length} max={4000}>
-                    <Textarea value={draft.description} onChange={(e) => set("description", e.target.value)} className="min-h-[14rem]" />
+                    <div className="mb-1 flex gap-0.5">
+                      <ProseTools area={about} value={draft.description} onChange={(v) => set("description", v)} tools={["h3", "bold", "italic", "list", "link"]} />
+                    </div>
+                    <Textarea ref={about} value={draft.description} onChange={(e) => set("description", e.target.value)} className="min-h-[14rem]" />
                   </Field>
                   <Field label="Why StaySutra recommends it" hint="In your own voice. It shows on the stay page, set apart." error={err("curatorNote")} count={(draft.curatorNote ?? "").length} max={600} className="mt-5">
                     <Textarea value={draft.curatorNote ?? ""} onChange={(e) => set("curatorNote", e.target.value)} />
                   </Field>
                 </Card>
                 <Card>
-                  <Switch checked={draft.featured} onChange={(v) => set("featured", v)} label="Feature on the homepage" description="Featured stays lead the homepage, in the order below." />
-                  <AnimatePresence initial={false}>
-                    {draft.featured && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ type: "spring", bounce: 0, duration: 0.3 }} className="overflow-hidden">
-                        <Field label="Position" className="w-32 pt-4">
-                          <NumberInput min={1} max={99} value={draft.featureOrder ?? 1} onChange={(n) => set("featureOrder", n)} />
-                        </Field>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  <Switch checked={draft.featured} onChange={(v) => set("featured", v)} label="Feature on the homepage" description="Featured stays lead the homepage. Their order is set under Site content." />
                 </Card>
                 <Card>
                   <SlugField id={draft.id} value={draft.slug} original={initial.slug} live={status === "PUBLISHED"} error={err("slug")} onChange={(v) => set("slug", v)} />
@@ -567,6 +565,22 @@ export function PropertyEditor({
                   <Field label="Search description" count={(draft.metaDescription ?? "").length} max={170} error={err("metaDescription")}>
                     <Textarea value={draft.metaDescription ?? ""} onChange={(e) => set("metaDescription", e.target.value)} className="min-h-[5rem]" />
                   </Field>
+                  <div>
+                    <p className="mb-1.5 px-0.5 text-subhead font-medium text-fg-2">Picture when the link is shared</p>
+                    <div className="flex items-center gap-4">
+                      <button type="button" onClick={() => setSharing(true)} aria-label="Choose the share picture" className="relative aspect-[1200/630] w-48 shrink-0 overflow-hidden rounded-[12px] bg-fill-2 shadow-[inset_0_0_0_1px_var(--d-line-2)] transition active:scale-[0.98]">
+                        {(draft.share ?? draft.images[0]) && <Image src={(draft.share ?? draft.images[0])!.src} alt="" fill sizes="192px" className="object-cover" />}
+                      </button>
+                      <div className="text-subhead text-fg-3">
+                        <p>{draft.share ? "Your choice. The stay’s name is added to it." : "The cover photo, with the stay’s name added to it."}</p>
+                        {draft.share && (
+                          <button type="button" onClick={() => set("share", null)} className="mt-1.5 font-semibold text-accent-text hover:opacity-80">
+                            Use the cover photo
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </Card>
             )}
@@ -574,6 +588,7 @@ export function PropertyEditor({
         </AnimatePresence>
       </div>
 
+      <MediaPicker open={sharing} onClose={() => setSharing(false)} onPick={([m]) => m && set("share", { id: m.id, src: m.src })} title="Picture when the link is shared" folder="Properties" />
       <ConfirmDialog
         open={archiving}
         title={`Archive ${draft.name}?`}
@@ -952,35 +967,6 @@ function Repeater<T>({ rows, onChange, blank, addLabel, render }: { rows: T[]; o
         {addLabel}
       </Button>
     </div>
-  );
-}
-
-/** Latitude, longitude, kilometres: anything with a decimal point, which has to survive being typed. */
-function DecimalInput({ value, onChange, onPair, label, placeholder }: { value: number | null; onChange: (v: number | null) => void; onPair?: (a: number, b: number) => void; label?: string; placeholder?: string }) {
-  const [text, setText] = useState<string | null>(null);
-  const bad = text !== null && text.trim() !== "" && !Number.isFinite(Number(text));
-  return (
-    <Input
-      inputMode="decimal"
-      aria-label={label}
-      placeholder={placeholder}
-      invalid={bad}
-      value={text ?? value ?? ""}
-      onPaste={(e) => {
-        const pair = /^\s*\(?(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)\)?\s*$/.exec(e.clipboardData.getData("text"));
-        if (!pair || !onPair) return;
-        e.preventDefault();
-        setText(null);
-        onPair(Number(pair[1]), Number(pair[2]));
-      }}
-      onChange={(e) => {
-        setText(e.target.value);
-        const v = e.target.value.trim();
-        if (v === "") onChange(null);
-        else if (Number.isFinite(Number(v))) onChange(Number(v));
-      }}
-      onBlur={() => setText(null)}
-    />
   );
 }
 
